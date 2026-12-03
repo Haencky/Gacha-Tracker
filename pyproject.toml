@@ -34,6 +34,7 @@ indent = 4
 
 [dependency-groups]
 dev = [
+    "django-types>=0.24.0",
     "djlint==1.46.1",
     "pytest==9.1.1",
     "pytest-django==4.14.0",

@@ -5,6 +5,7 @@ from core.models import AbstractAttribute, AbstractItem, AbstractPityPull
 
 from .choices import GachaTypes, ItemTypes
 from .constants import STANDARD_ITEMS
+from .importer import ItemRecord
 
 
 # Create your models here.
@@ -28,11 +29,45 @@ class WeaponType(AbstractAttribute):
         verbose_name_plural = _("Weapon Types")
 
 
+class ItemManager(models.Manager):
+    """
+    Custom manager to add functions during import
+    """
+
+    def create_from_catalog(self, entry: ItemRecord, name: str, rarity: str) -> Item:
+        """
+        Creates an item from fetched item data and dependencies (element, weapon type)
+
+        Args:
+            entry(ItemRecord): item info from yattas API
+            name(str): item name in game language
+
+        Returns:
+            item(Item): new created item
+        """
+        element = None
+        if entry.element:
+            element, _ = Element.objects.get_or_create(name=entry.element)
+        weapon, _ = WeaponType.objects.get_or_create(name=entry.weapon)
+
+        return self.create(
+            name=name,
+            eng_name=entry.name,
+            element=element,
+            weapon_type=weapon,
+            item_id=entry.item_id,
+            item_type=entry.item_type,
+            rarity=int(rarity),
+            image_slug=entry.img_link,
+        )
+
+
 class Item(AbstractItem):
     """
     General Item
     """
 
+    objects = ItemManager()
     element = models.ForeignKey(
         Element,
         null=True,
@@ -53,6 +88,10 @@ class Item(AbstractItem):
 
     item_type = models.CharField(
         max_length=10, choices=ItemTypes, verbose_name=_("Item Type"), help_text=_("Type of item")
+    )
+
+    image_slug = models.CharField(
+        max_length=30, verbose_name=_("Image Slug"), help_text=_("Part of image url")
     )
 
     class Meta:

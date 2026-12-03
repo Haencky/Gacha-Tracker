@@ -20,3 +20,21 @@ STANDARD_ITEMS = frozenset(
         "12502",  # Wolf's Gravestone
     ]
 )
+
+WEAPON_NAMES = {
+    "WEAPON_SWORD_ONE_HAND": "Sword",
+    "WEAPON_CLAYMORE": "Claymore",
+    "WEAPON_POLE": "Polearm",
+    "WEAPON_BOW": "Bow",
+    "WEAPON_CATALYST": "Catalyst",
+}  # yatta to prydwen
+
+ELEMENT_NAMES = {
+    "Wind": "Anemo",
+    "Electric": "Electro",
+    "Rock": "Geo",
+    "Grass": "Dendro",
+    "Water": "Hydro",
+    "Fire": "Pyro",
+    "Ice": "Cryo",
+}

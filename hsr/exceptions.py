@@ -7,12 +7,6 @@ class ItemCatalogUnknownTypeError(ItemCatalogError):
     """
 
 
-class ItemCatalogItemDoesNotExistError(ItemCatalogError):
-    """
-    Error if item_id does not exists in response json
-    """
-
-
 class FileError(Exception):
     """
     Error for unreadable files

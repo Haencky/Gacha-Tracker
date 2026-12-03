@@ -42,3 +42,9 @@ class ItemCatalogError(Exception):
 
     def __init__(self, message: str):
         super().__init__(message)
+
+
+class ItemCatalogItemDoesNotExistError(ItemCatalogError):
+    """
+    Error if item_id does not exists in response json
+    """

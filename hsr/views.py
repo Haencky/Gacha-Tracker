@@ -14,28 +14,27 @@ from django.utils.translation import ngettext
 from django.views import generic
 
 from core.choices import FiftyFifty
+from core.exceptions import ItemCatalogItemDoesNotExistError
+from core.importer import ImportResult
 from core.services.stats import Stats, get_stats
-
-from .choices import GachaTypes, ItemTypes
-from .constants import CELESTIAL_INVITES, FEATURED_TYPES, HARD_PITYS, ITEM_TYPES
-from .exceptions import (
+from hoyo.exceptions import (
     ApiError,
     AuthkeyError,
     AuthkeyTimeoutError,
-    FileError,
-    ItemCatalogItemDoesNotExistError,
     RateLimitError,
-    UIDError,
 )
+from hsr.exceptions import FileError, UIDError
+
+from .choices import GachaTypes, ItemTypes
+from .constants import CELESTIAL_INVITES, FEATURED_TYPES, HARD_PITYS, ITEM_TYPES
 from .forms import AddItemForm, BannerEditForm, ImportFileForm, ImportUrlForm
 from .importer import (
-    ApiParser,
-    ImportResult,
+    HsrWarpParser,
     ItemCatalog,
     LegacyParser,
     PetParser,
     PetWriter,
-    RecordWriter,
+    WarpWriter,
 )
 from .models import Banner, Item, Path, PetType, PetVariant, Warp
 from .services import assign_featured_items, download_missing_images, recalculate_pity
@@ -97,8 +96,8 @@ def _finish_import(request, result: ImportResult):
 
 def _render_import(
     request,
-    url_form: ImportUrlForm = None,
-    file_form: ImportFileForm = None,
+    url_form: ImportUrlForm | None = None,
+    file_form: ImportFileForm | None = None,
     active_tab: str = "api",
 ):
     """
@@ -134,7 +133,7 @@ def index(request):
                 "current_pity": stat.current_pity,
                 "success": stat.success_50_50,
                 "attempts_50_50": stat.attempts_50_50,
-                "winrate": round(stat.success_50_50 / stat.attempts_50_50, 2) * 100
+                "winrate": round(float(stat.success_50_50) / float(stat.attempts_50_50), 2) * 100
                 if stat.attempts_50_50
                 else None,
                 "expected_pity": round(stat.expected_pity, 2) if stat.expected_pity else None,
@@ -153,10 +152,13 @@ def import_api_view(request):
         form = ImportUrlForm(request.POST)
         if form.is_valid():
             authkey, lang = form.cleaned_data["url"]
-            parser = ApiParser(authkey=authkey, lang=lang)
+            parser = HsrWarpParser(authkey=authkey, lang=lang)
             pet_parser = PetParser(authkey=authkey, lang=lang)
             try:
-                writer = RecordWriter(cache.get_or_set("hsr_item_catalog", ItemCatalog.load, 3600))
+                catalog = cache.get_or_set("hsr_item_catalog", ItemCatalog.load, 3600)
+                if catalog is None:
+                    catalog = ItemCatalog.load()
+                writer = WarpWriter(catalog)
                 result = writer.write(parser.fetch())
             except RateLimitError:
                 messages.error(request, _("Visited too frequently"))
@@ -176,7 +178,7 @@ def import_api_view(request):
                 pet_result = pet_writer.write(pet_parser.fetch())
             except RateLimitError:
                 messages.error(request, _("Visited too frequently"))
-                logger.warning(request, _("Visited too frequently"))
+                logger.warning(_("Visited too frequently"))
             except AuthkeyTimeoutError:
                 messages.error(request, _("Authkey is too old"))
                 logger.warning("Provided authkey is too old")
@@ -221,9 +223,10 @@ def import_file(request):
                 for chunk in file.chunks():
                     tmp.write(chunk)
             try:
-                result = RecordWriter(
-                    cache.get_or_set("hsr_item_catalog", ItemCatalog.load, 3600)
-                ).write(LegacyParser(tmp.name).fetch())
+                item_catalog = cache.get_or_set("hsr_item_catalog", ItemCatalog.load, 3600)
+                if item_catalog is None:
+                    item_catalog = ItemCatalog.load()
+                result = WarpWriter(item_catalog).write(LegacyParser(tmp.name).fetch())
             except FileError:
                 messages.error(request, _("File could not be read"))
             else:
@@ -344,7 +347,7 @@ def overview_banner(request, gacha_type: str):
         {
             "banner": banner,
             "tabs": tabs,
-            "item_type": ITEM_TYPES[gacha_type],
+            "item_type": ITEM_TYPES.get(gacha_type),
             "gacha_type": gacha_type,
         },
     )
@@ -402,20 +405,20 @@ def detail_banner(request, banner_id):
         .annotate(obtained=Count("warps"))
         .order_by("-rarity", "-obtained", "name")
     )
-    three = banner.pulls - banner.five - banner.four
-    total = banner.pulls or 1
+    three = banner.pulls - banner.five - banner.four  # ty: ignore[missing-attribute]
+    total = banner.pulls or 1  # ty: ignore[missing-attribute]
 
     return render(
         request,
         "hsr/banner_detail.html",
         {
             "banner": banner,
-            "item_type": ITEM_TYPES[banner.gacha_type],
+            "item_type": ITEM_TYPES.get(banner.gacha_type),
             "has_50_50": banner.gacha_type in FEATURED_TYPES,
             "warps": warps,
             "items": items,
             "five_pities": [w.pity for w in reversed(warps) if w.item.rarity == 5],
-            "distribution": _distribution([(5, banner.five), (4, banner.four), (3, three)], total),
+            "distribution": _distribution([(5, banner.five), (4, banner.four), (3, three)], total),  # ty: ignore[missing-attribute]
         },
     )
 
@@ -437,7 +440,7 @@ def add_item(request):
     Adds item manually
     """
     catalog = cache.get_or_set("hsr_item_catalog", ItemCatalog.load, 3600)
-    items = _add_candidate(catalog)
+    items = _add_candidate(catalog)  # ty: ignore[invalid-argument-type]
     form = AddItemForm()
 
     if request.method == "POST":
@@ -449,7 +452,7 @@ def add_item(request):
                 messages.warning(request, _("Item already exists"))
             else:
                 try:
-                    entry = catalog.get(item_id)
+                    entry = catalog.get(item_id)  # ty: ignore[missing-union-attribute]
                 except ItemCatalogItemDoesNotExistError:
                     messages.error(request, _("Item does not exist"))
                     return redirect("hsr:item-add")
@@ -465,7 +468,7 @@ def add_search_item(request):
     catalog = cache.get_or_set("hsr_item_catalog", ItemCatalog.load, 3600)
     q = request.GET.get("q", "")
 
-    items = _add_candidate(catalog, q)
+    items = _add_candidate(catalog, q)  # ty: ignore[invalid-argument-type]
 
     return render(request, "hsr/partials/item_add_candidate.html", {"items": items})
 
@@ -500,7 +503,7 @@ class EditBanner(generic.edit.UpdateView):
 
     def get_form(self, form_class=None):
         form = super().get_form(form_class=form_class)
-        form.fields["featured_item"].queryset = (
+        form.fields["featured_item"].queryset = (  # ty: ignore[missing-attribute]
             Item.objects.filter(rarity=5, item_type=ITEM_TYPES[self.object.gacha_type])
             .exclude(item_id__in=CELESTIAL_INVITES)
             .order_by("name")

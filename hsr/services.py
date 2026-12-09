@@ -24,14 +24,17 @@ IMAGE_URL = (
 # full arts for characters are image/character_portrait/{Item_ID}.webp
 
 ITEM_IMAGE_PATHS = {
-    (ItemTypes.CHARACTER, "icon"): "icon/avatar/{item_id}.webp",
-    (ItemTypes.CHARACTER, "portrait"): "image/character_preview/{item_id}.webp",
-    (ItemTypes.CHARACTER, "fullart"): "image/character_portrait/{item_id}.webp",
-    (ItemTypes.LIGHT_CONE, "portrait"): "image/light_cone_portrait/{item_id}.webp",
-    (ItemTypes.LIGHT_CONE, "icon"): "icon/light_cone/{item_id}.webp",
+    (ItemTypes.CHARACTER.value, "icon"): "icon/avatar/{item_id}.webp",
+    (ItemTypes.CHARACTER.value, "portrait"): "image/character_preview/{item_id}.webp",
+    (ItemTypes.CHARACTER.value, "fullart"): "image/character_portrait/{item_id}.webp",
+    (ItemTypes.LIGHT_CONE.value, "portrait"): "image/light_cone_portrait/{item_id}.webp",
+    (ItemTypes.LIGHT_CONE.value, "icon"): "icon/light_cone/{item_id}.webp",
 }
 
-ATTRIBUTE_IMAGE_PATHS = {Path: "icon/path/{name}.webp", DamageType: "icon/element/{name}.webp"}
+ATTRIBUTE_IMAGE_PATHS: dict[type[AbstractAttribute], str] = {
+    Path: "icon/path/{name}.webp",
+    DamageType: "icon/element/{name}.webp",
+}
 
 image_logger = logging.getLogger(f"{__name__}.images")
 assign_items_logger = logging.getLogger(f"{__name__}.assign_items")
@@ -80,7 +83,7 @@ def attribute_image_url(obj: AbstractAttribute):
     return IMAGE_URL + ATTRIBUTE_IMAGE_PATHS[type(obj)].format(name=obj.name)
 
 
-def item_image_url(item_id: str, item_type: ItemTypes, kind: str):
+def item_image_url(item_id: str, item_type: str, kind: str) -> str:
     """
     Builds image url
 
@@ -190,7 +193,7 @@ def assign_featured_items() -> ServiceCount:
     failed = 0
     for b in missing:
         warps = b.warps
-        featured: Warp = (
+        featured: Warp | None = (
             warps.filter(item__rarity=5).exclude(item__item_id__in=CELESTIAL_INVITES).first()
         )
         if featured:

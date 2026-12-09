@@ -1,4 +1,5 @@
-from core.exceptions import ApiConnectionError, ApiError, ItemCatalogError
+from core.exceptions import ItemCatalogError
+from hoyo.exceptions import ApiError
 
 
 class ItemCatalogUnknownTypeError(ItemCatalogError):
@@ -39,9 +40,3 @@ class LanguageError(ApiError):
     def __init__(self, message):
         self.retcode = -108
         super().__init__(message)
-
-
-class RateLimitError(ApiConnectionError):
-    """
-    Error if API was visited to often
-    """

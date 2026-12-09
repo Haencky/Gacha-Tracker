@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -5,7 +7,9 @@ from core.models import AbstractAttribute, AbstractItem, AbstractPityPull
 
 from .choices import GachaTypes, ItemTypes
 from .constants import STANDARD_ITEMS
-from .importer import ItemRecord
+
+if TYPE_CHECKING:
+    from .importer import ItemRecord
 
 
 # Create your models here.
@@ -87,7 +91,10 @@ class Item(AbstractItem):
     )
 
     item_type = models.CharField(
-        max_length=10, choices=ItemTypes, verbose_name=_("Item Type"), help_text=_("Type of item")
+        max_length=10,
+        choices=ItemTypes.choices,
+        verbose_name=_("Item Type"),
+        help_text=_("Type of item"),
     )
 
     image_slug = models.CharField(
@@ -117,7 +124,9 @@ class Wish(AbstractPityPull):
     Genshin pull
     """
 
-    gacha_type = models.CharField(max_length=30, verbose_name=_("Gacha Type"), choices=GachaTypes)
+    gacha_type = models.CharField(
+        max_length=30, verbose_name=_("Gacha Type"), choices=GachaTypes.choices
+    )
     item = models.ForeignKey(
         Item,
         verbose_name=_("Item"),

@@ -1,29 +1,29 @@
 import logging
 import sqlite3
-import time
+from collections.abc import Iterable
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
-from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+from typing import Any, override
 
 import requests
-from django.db import transaction
 from django.utils.text import slugify
 
-from core.exceptions import (
-    AuthkeyError,
-    AuthkeyTimeoutError,
-    GachaTypeError,
-    ItemCatalogItemDoesNotExistError,
+from core.exceptions import ItemCatalogError, ItemCatalogItemDoesNotExistError
+from core.importer import (
+    AbstractParser,
+    AbstractPullRecord,
+    AbstractPullWriter,
+    Cache,
+    Cursor,
+    Stream,
 )
-from core.importer import AbstractParser, AbstractPullRecord, AbstractPullWriter, ImportResult
+from hoyo.exceptions import GachaTypeError
+from hoyo.importer import HoyoParser
 
 from .choices import ChromaAppearance
 from .exceptions import (
-    ApiConnectionError,
-    ItemCatalogError,
     ItemCatalogUnknownTypeError,
     LegacyFileError,
-    RateLimitError,
     UIDError,
 )
 from .models import (
@@ -99,81 +99,6 @@ LEGACY_QUERY = """
 """
 STANDARD_BANNER_ID = "1001"
 PULL_ID_LENGTH = 19
-MAX_ATTEMPTS = 3
-REQUEST_DELAY = 0.3
-
-
-# SUPPORT FUNCTIONS
-def build_api_url(gacha_type: str, authkey: str, lang: str, size: int):
-    """
-    Builds the url
-
-    Args:
-        gacha_type(str): gacha type
-        authkey(str): authkey
-        lang(str): language code
-    """
-    url = GACHA_TYPE_URLS.get(gacha_type)
-    if url is None:
-        raise GachaTypeError(f"Unknown gacha type: {gacha_type}")
-    else:
-        parsed = urlparse(url)
-
-    query_dict = parse_qs(parsed.query)
-
-    query_dict["gacha_type"] = [gacha_type]
-    query_dict["authkey"] = [authkey]
-    query_dict["lang"] = [lang]
-    query_dict["size"] = [size]
-    new_query = urlencode(query_dict, doseq=True)
-    url = urlunparse(parsed._replace(query=new_query))
-
-    return url
-
-
-def _api_get(url: str) -> dict:
-    """
-    Support function for calling hoyos API
-
-    Args:
-        url(str): url endpoint
-
-    Returns:
-        data(dict): data returned from the api
-    """
-    time.sleep(REQUEST_DELAY)
-    for attempt in range(MAX_ATTEMPTS):
-        try:
-            response = requests.get(url, timeout=30)
-            response.raise_for_status()
-            j = response.json()
-        except requests.RequestException as e:  # no http response
-            raise ApiConnectionError("No HTTP response") from e
-        retcode = j["retcode"]
-        if retcode == 0:
-            if j.get("data") is None:
-                raise ApiConnectionError("API returned no data")
-            return j["data"]
-        elif retcode == -110:  # visited to often
-            endpoint = urlparse(url).path.rsplit("/", 1)[-1]
-            logger.warning(
-                "Rate Limit error on %s (attempt %d/%d) waiting %d seconds",
-                endpoint,
-                attempt + 1,
-                MAX_ATTEMPTS,
-                2**attempt,
-            )
-            time.sleep(2**attempt)
-            continue
-        elif retcode == -101:  # http ok, authkey too old
-            raise AuthkeyTimeoutError(j["message"], retcode=retcode)
-        elif retcode == -100:  # invalid authkey
-            raise AuthkeyError(j["message"], retcode=retcode)
-        elif retcode != 0:
-            raise ApiConnectionError(j["message"], retcode=retcode)  # other error
-
-    raise RateLimitError("Visited too frequently", retcode=-110)
-
 
 # SUPPORT CLASSES #
 
@@ -292,12 +217,13 @@ class ItemCatalog:
                 f"Item with item_id {item_id} does not exist in source"
             )
 
-    def all(self) -> list[CatalogEntry]:
+    def all(self) -> list[dict[str, Any]]:
         """
-        Returns catalog entries for all existing items
+        Returns summaries of all existing items
 
         Returns:
-            items(list): list of all items as CatalogEntry
+            items(list): list of all items as dicts (name, item_id, item_type, rarity,
+                image_url, unreleased)
         """
         ret = []
         ret.extend(
@@ -356,7 +282,7 @@ class WarpRecord(AbstractPullRecord):
         self,
         id: str,
         uid: str,
-        rarity: str,
+        rarity: int,
         item_id: str,
         item_name: str,
         gacha_type: str,
@@ -375,7 +301,7 @@ class WarpRecord(AbstractPullRecord):
         self.time = time
         self.time_zone_offset = time_zone_offset
 
-    def __eq__(self, other: WarpRecord):
+    def __eq__(self, other):
         if not isinstance(other, WarpRecord):
             return False
         return self.id == other.id
@@ -463,71 +389,57 @@ class PetRecord(AbstractPullRecord):
 
 
 # PARSER #
-class ApiParser(AbstractParser):
-    def __init__(self, authkey: str, lang: str):
-        self.authkey = authkey
-        self.lang = lang
+class HsrWarpParser(HoyoParser[WarpRecord]):
+    cursor_param = "end_id"
+    page_size = 9001
+    logger = warp_logger
+    game_biz = "hkrpg_global"
 
-    def fetch(self) -> list[WarpRecord]:
+    @override
+    def streams(self) -> list[str]:
+        return list(GACHA_TYPE_URLS.keys())
+
+    @override
+    def get_base_url(self, stream: Stream) -> str:
         """
-        Iterates over all gacha types and append gacha records
-
-        Returns:
-            records(list): a list of all gacha records (unsorted)
-
-        Raises:
-            ApiConnectionError
-            AuthkeyError
-            AuthkeyTimeoutError
-            GachaTypeError
-            RateLimitError
-        """
-        records = []
-        for x in GACHA_TYPE_URLS:
-            warp_logger.debug("Fetching gacha type %s", x)
-            records.extend(self.fetch_gacha_type(x))
-        return records
-
-    def fetch_gacha_type(self, gacha_type: str) -> list[WarpRecord]:
-        """
-        Fetches all entries for given gacha_type from HoYos API
+        returns base url based on stream
 
         Args:
-            gacha_type(str): gacha type to be fetched
+            stream(Stream): gacha type
 
         Returns:
-            records(list[WarpRecord]): list of all warp records
-
-        Raises:
-            ApiConnectionError
-            AuthkeyTimeoutError
-            AuthkeyError
-            GachaTypeError
-            RateLimitError
+            url(str): base url
         """
+        url = GACHA_TYPE_URLS.get(stream)
+        if url is None:
+            raise GachaTypeError(f"Unkown gacha type: {stream}")
+        return url
 
-        url = build_api_url(gacha_type=gacha_type, authkey=self.authkey, lang=self.lang, size=5000)
-
-        data = _api_get(url)
-
+    @override
+    def parse_page(self, data: dict[str, Any], stream: Stream) -> list[WarpRecord]:
         time_offset = data["region_time_zone"]
-        entries = data["list"]
-        warp_logger.info("Fetched %d warps for gacha type %s", len(entries), gacha_type)
+        entries: Iterable[dict[str, str]] = data["list"]
 
         return [
             WarpRecord(
-                id=e["id"],
-                uid=e["uid"],
-                rarity=int(e["rank_type"]),
-                item_id=e["item_id"],
-                item_name=e["name"],
-                gacha_type=gacha_type,
-                gacha_id=e["gacha_id"],
-                time=e["time"],
-                time_zone_offset=time_offset,
+                r["id"],
+                r["uid"],
+                int(r["rank_type"]),
+                r["item_id"],
+                r["name"],
+                r["gacha_type"],
+                r["gacha_id"],
+                r["time"],
+                time_offset,
             )
-            for e in entries
+            for r in entries
         ]
+
+    @override
+    def next_cursor(self, page: list[WarpRecord]) -> Cursor:
+        if len(page) == 0:
+            return None
+        return page[-1].id
 
 
 class LegacyParser(AbstractParser):
@@ -588,167 +500,79 @@ class LegacyParser(AbstractParser):
         )
 
 
-class PetParser(AbstractParser):
-    """
-    fetches all pet entries from the api
-    """
+class PetParser(HoyoParser[PetRecord]):
+    page_size = 5
+    logger = pet_logger
+    cursor_param = "max_id"
+    game_biz = "hkrpg_global"
 
-    def __init__(self, authkey: str, lang: str):
-        self.authkey = authkey
-        self.lang = lang
+    @override
+    def fetch(self):
+        self.uid = self._uid()
+        return super().fetch()
 
-    def fetch(self) -> list[PetRecord]:
-        uid = self._get_uid()
-        records = []
-        has_next = True
-        max_id = 0
-        pages = 0
-        while has_next:
-            dicts, time_offset, max_id = self._fetch_page(max_id)
-            has_next = max_id is not None
-            for d in dicts:
-                records.append(
-                    PetRecord(
-                        id=d["id"],
-                        pool_id=d["pool_id"],
-                        item_id=d["item_id"],
-                        item_name=d["item_name"],
-                        pet_id=d["pet_id"],
-                        chroma_appearance_id=str(d["chroma_appearance_id"]),
-                        pet_type=d["pet_type"],
-                        blind_box_sub_rarity=d["blind_box_sub_rarity"],
-                        type_name=d["type_name"],
-                        time=d["time"],
-                        uid=uid,
-                        time_zone_offset=time_offset,
-                    )
-                )
-            pages += 1
-        pet_logger.info("Fetched %d pets in %d pages", len(records), pages)
-        return records
+    @override
+    def streams(self) -> list[Stream]:
+        # do nothing
+        return [None]
 
-    def _fetch_page(self, max_id) -> tuple[dict, int, int]:
-        """
-        Pulls a single page of pet records
+    @override
+    def get_base_url(self, stream: Stream):
+        return PET_API_URL  # ignores the input, since only one stream is available
 
-        Returns:
-            ret(tuple): dict of pet entries, time_offset, last_id
-        """
-        parsed = urlparse(PET_API_URL)
-        query_dict = parse_qs(parsed.query)
-
-        query_dict["authkey"] = self.authkey
-        query_dict["lang"] = self.lang
-        query_dict["max_id"] = max_id
-        new_query = urlencode(query_dict, doseq=True)
-        url = urlunparse(parsed._replace(query=new_query))
-
-        pet_logger.debug("Fetching pets with max id %s", max_id)
-
-        data = _api_get(url)
-        entries = data["list"]
+    @override
+    def parse_page(self, data: dict[str, Any], stream: Stream) -> list[PetRecord]:
         time_offset = data["region_time_zone"]
+        entries = data["list"]
 
-        entry_dicts = [
-            {
-                "id": e["id"],
-                "pool_id": e["pool_id"],
-                "item_id": e["item_id"],
-                "item_name": e["item_name"],
-                "pet_id": e["pet_id"],
-                "chroma_appearance_id": e["chroma_appearance_id"],
-                "pet_type": e["pet_type"],
-                "blind_box_sub_rarity": e["blind_box_sub_rarity"],
-                "type_name": e["type_name"],
-                "time": e["time"],
-            }
-            for e in entries
+        return [
+            PetRecord(
+                id=d["id"],
+                pool_id=d["pool_id"],
+                item_id=d["item_id"],
+                item_name=d["item_name"],
+                pet_id=d["pet_id"],
+                chroma_appearance_id=str(d["chroma_appearance_id"]),
+                pet_type=d["pet_type"],
+                blind_box_sub_rarity=d["blind_box_sub_rarity"],
+                type_name=d["type_name"],
+                time=d["time"],
+                uid=self.uid,
+                time_zone_offset=time_offset,
+            )
+            for d in entries
         ]
-        last_id = entries[-1]["id"] if len(entries) == PET_PAGE_SIZE else None
-        return entry_dicts, time_offset, last_id
 
-    def _get_uid(self) -> str:
+    def _uid(self) -> str:
         """
-        Calls the warp api and fetches UID from first entry
+        Fetches uid from stellar warp
 
         Returns:
-            uid(str): unique identifier of account
+            uid(str): user id
         """
-        pet_logger.debug("Fetching UID from API endpoint")
-        data = _api_get(build_api_url(gacha_type="1", authkey=self.authkey, lang=self.lang, size=1))
+        params = self.base_params()
+        params["gacha_type"] = "1"
+        params["size"] = "1"
+        data = self.api_get(GACHA_TYPE_URLS[GachaTypes.STELLAR], params)
         try:
-            entry = data["list"][0]
-            pet_logger.debug("Successfully fetched UID")
-            return entry["uid"]
-        except KeyError as k:
-            raise UIDError("Unable to find uid in entry") from k
-        except IndexError as i:
-            raise UIDError("Returned empty list") from i
+            return data["list"][0]["uid"]
+        except KeyError, IndexError:
+            raise UIDError("No uid provided") from None
 
 
 # WRITER #
-class RecordWriter(AbstractPullWriter):
+class WarpWriter(AbstractPullWriter[WarpRecord, Warp]):
+    logger = warp_logger
+    model = Warp
+
     def __init__(self, item_catalog: ItemCatalog):
         """
         Args:
             item_catalog(ItemCatalog): item catalog providing all existing items
         """
-        self.items = Item.objects.in_bulk()
-        self.banners = Banner.objects.in_bulk()
+        self.items = Cache(Item.objects.in_bulk())
+        self.banners = Cache(Banner.objects.in_bulk())
         self.catalog = item_catalog
-
-    def write(self, records: list[WarpRecord]) -> ImportResult:
-        """
-        Writes given record to DB
-
-        Arguments:
-           records(list): a list of warp records written to the db
-
-        Returns:
-            result(ImportResult): custom class
-        """
-        incoming_ids = [x.id for x in records]
-        existing_ids = set(Warp.objects.filter(id__in=incoming_ids).values_list("id", flat=True))
-        new_records = [r for r in records if r.id not in existing_ids]
-
-        warps = []
-        unknown_items = set()
-        c_old_items = len(self.items)
-
-        with transaction.atomic():
-            for record in new_records:
-                try:
-                    item = self._get_item(record)
-                except ItemCatalogItemDoesNotExistError:
-                    unknown_items.add(record.item_id)
-                    warp_logger.warning(
-                        "Added %s (%s) to unknown items", record.item_name, record.item_id
-                    )
-                    continue
-                banner = self._get_banner(record.gacha_id, record.gacha_type)
-                warps.append(
-                    Warp(
-                        item=item,
-                        banner=banner,
-                        gacha_type=record.gacha_type,
-                        id=record.id,
-                        uid=record.uid,
-                        time=record.aware_time,
-                    )
-                )
-            Warp.objects.bulk_create(warps)
-        warp_logger.info(
-            "Import finished: %d created, %d skipped, %d new items",
-            len(warps),
-            len(existing_ids),
-            len(self.items) - c_old_items,
-        )
-        return ImportResult(
-            created=len(warps),
-            skipped=len(existing_ids),
-            new_items=len(self.items) - c_old_items,
-            unknown_items=unknown_items,
-        )
 
     def _get_item(self, warp_record: WarpRecord) -> Item:
         """
@@ -757,85 +581,62 @@ class RecordWriter(AbstractPullWriter):
         Args:
             warp_record(WarpRecord): warprecord containing item information
         """
-        item = self.items.get(warp_record.item_id)
-        if item is not None:
-            return item
-        else:
-            entry = self.catalog.get(warp_record.item_id)
-            new_item = Item.objects.create_from_catalog(entry=entry, name=warp_record.item_name)
-            self.items[new_item.item_id] = new_item
-            warp_logger.info(
+        item, created = self.items.get_or_create(
+            warp_record.item_id,
+            lambda: Item.objects.create_from_catalog(
+                entry=self.catalog.get(warp_record.item_id), name=warp_record.item_name
+            ),
+        )
+        if created:
+            self.logger.info(
                 "Created item %s with itemID %s", warp_record.item_name, warp_record.item_id
             )
-            return new_item
+        return item
 
-    def _get_banner(self, gacha_id: str, gacha_type: str):
-        banner = self.banners.get(gacha_id)
-        if banner is not None:
-            return banner
-        else:
-            banner = Banner.objects.create(gacha_id=gacha_id, gacha_type=gacha_type)
-            self.banners[gacha_id] = banner
-            warp_logger.info("Created banner with id %s for gacha type %s", gacha_id, gacha_type)
-            return banner
+    def _get_banner(self, gacha_id: str, gacha_type: str) -> Banner:
+        banner, created = self.banners.get_or_create(
+            gacha_id, lambda: Banner.objects.create(gacha_id=gacha_id, gacha_type=gacha_type)
+        )
+        if created:
+            self.logger.info("Created banner with id %s for gacha type %s", gacha_id, gacha_type)
+        return banner
+
+    @override
+    def build_instance(self, record: WarpRecord) -> Warp:
+        item = self._get_item(record)
+        return Warp(
+            banner=self._get_banner(record.gacha_id, record.gacha_type),
+            gacha_type=record.gacha_type,
+            id=record.id,
+            time=record.aware_time,
+            uid=record.uid,
+            item=item,
+        )
+
+    @override
+    def unknown_key(self, record: WarpRecord) -> str:
+        return record.item_id
+
+    @override
+    def new_item_count(self) -> int:
+        return self.items.created
 
 
-class PetWriter(AbstractPullWriter):
+class PetWriter(AbstractPullWriter[PetRecord, PetPull]):
     """
     Writer for adding pet records to the DB
     """
 
+    logger = pet_logger
+    model = PetPull
+
     def __init__(self):
-        self.pets = Pet.objects.in_bulk()
-        self.variants = {(v.pet_id, v.chroma_appearance_id): v for v in PetVariant.objects.all()}
-        self.pet_pools = PetPool.objects.in_bulk()
-        self.pet_types = PetType.objects.in_bulk()
-
-    def write(self, records: list[PetRecord]) -> ImportResult:
-        """
-        Writes given pet results to DB
-
-        Args:
-            records(list): a list of pet records
-
-        Returns:
-            result(ImportResult): detailed info about import
-        """
-        incoming_ids = [x.id for x in records]
-        existing_ids = set(PetPull.objects.filter(id__in=incoming_ids).values_list("id", flat=True))
-        new_records = [r for r in records if r.id not in existing_ids]
-
-        c_old_variants = len(self.variants)
-
-        pulls = []
-
-        with transaction.atomic():
-            for record in new_records:
-                pool = self._get_pool(record.pool_id)
-                variant = self._get_variant(record)
-
-                pulls.append(
-                    PetPull(
-                        id=record.id,
-                        time=record.aware_time,
-                        pool=pool,
-                        pet_variant=variant,
-                        uid=record.uid,
-                    )
-                )
-            PetPull.objects.bulk_create(pulls)
-        pet_logger.info(
-            "Import finished: %d created, %d skipped, %d new variants",
-            len(pulls),
-            len(existing_ids),
-            len(self.variants) - c_old_variants,
+        self.pets = Cache(Pet.objects.in_bulk())
+        self.variants = Cache(
+            {(v.pet_id, v.chroma_appearance_id): v for v in PetVariant.objects.all()}
         )
-        return ImportResult(
-            created=len(pulls),
-            skipped=len(existing_ids),
-            new_items=len(self.variants) - c_old_variants,
-            unknown_items=set(),  # since no item catalog is used
-        )
+        self.pet_pools = Cache(PetPool.objects.in_bulk())
+        self.pet_types = Cache(PetType.objects.in_bulk())
 
     def _get_pet_type(self, type_id: str, type_name: str) -> PetType:
         """
@@ -848,14 +649,12 @@ class PetWriter(AbstractPullWriter):
         Returns:
             pet_type(PetType): existing or new created pet type
         """
-        pet_type = self.pet_types.get(type_id)
-        if pet_type is not None:
-            return pet_type
-        else:
-            new_pet_type = PetType.objects.create(type_id=type_id, type_name=type_name)
-            self.pet_types[type_id] = new_pet_type
-            pet_logger.info("Created pet type %s with id %s", type_name, type_id)
-            return new_pet_type
+        pet_type, created = self.pet_types.get_or_create(
+            type_id, lambda: PetType.objects.create(type_id=type_id, type_name=type_name)
+        )
+        if created:
+            self.logger.info("Created pet type %s with id %s", type_name, type_id)
+        return pet_type
 
     def _get_pet(self, record: PetRecord) -> Pet:
         """
@@ -868,28 +667,25 @@ class PetWriter(AbstractPullWriter):
             pet(Pet): existing or new created pet
         """
         pet_type = self._get_pet_type(type_id=record.pet_type, type_name=record.type_name)
-        pet = self.pets.get(record.pet_id)
-        if pet is not None:
-            if not pet.name and record.chroma_appearance_id == ChromaAppearance.NORMAL:
-                pet.name = record.item_name
-                pet.save(update_fields=["name"])
-                pet_logger.debug("Set pet name for %s to %s", record.pet_id, record.item_name)
-            return pet
-        else:
-            pet_name = (
-                record.item_name
-                if str(record.chroma_appearance_id) == ChromaAppearance.NORMAL
-                else ""
-            )
-            new_pet = Pet.objects.create(
+        pet_name = (
+            record.item_name if record.chroma_appearance_id == ChromaAppearance.NORMAL else ""
+        )
+        pet, created = self.pets.get_or_create(
+            record.pet_id,
+            lambda: Pet.objects.create(
                 name=pet_name,
                 pet_id=record.pet_id,
                 item_id=record.item_id,
                 pet_type=pet_type,
-            )
-            self.pets[record.pet_id] = new_pet
-            pet_logger.info("Created pet with ID %s and name '%s'", record.pet_id, pet_name)
-            return new_pet
+            ),
+        )
+        if created:
+            self.logger.info("Created pet with ID %s and name '%s'", record.pet_id, pet_name)
+        if not pet.name and record.chroma_appearance_id == ChromaAppearance.NORMAL:
+            pet.name = record.item_name
+            pet.save(update_fields=["name"])
+            self.logger.debug("Set pet name for %s to %s", record.pet_id, record.item_name)
+        return pet
 
     def _get_variant(self, record: PetRecord) -> PetVariant:
         """
@@ -902,24 +698,24 @@ class PetWriter(AbstractPullWriter):
             variant(PetVariant): existing or new created pet variant
         """
         pet = self._get_pet(record)
-        pet_variant = self.variants.get((pet.pet_id, record.chroma_appearance_id))
-        if pet_variant is not None:
-            return pet_variant
-        else:
-            new_pet_variant = PetVariant.objects.create(
+        pet_variant, created = self.variants.get_or_create(
+            (pet.pet_id, record.chroma_appearance_id),
+            lambda: PetVariant.objects.create(
                 name=record.item_name,
                 pet=pet,
                 chroma_appearance_id=record.chroma_appearance_id,
                 blind_box_sub_rarity=record.blind_box_sub_rarity,
-            )
-            self.variants[(pet.pet_id, record.chroma_appearance_id)] = new_pet_variant
-            pet_logger.info(
+            ),
+        )
+        if created:
+            self.logger.info(
                 "Created pet variant %s with chroma appearance id %s for pet %s",
                 record.item_name,
                 record.chroma_appearance_id,
                 record.pet_id,
             )
-            return new_pet_variant
+
+        return pet_variant
 
     def _get_pool(self, pool_id: str) -> PetPool:
         """
@@ -931,11 +727,25 @@ class PetWriter(AbstractPullWriter):
         Returns:
             pool(PetPool): pool object
         """
-        pool = self.pet_pools.get(pool_id)
-        if pool is not None:
-            return pool
-        else:
-            new_pool = PetPool.objects.create(pool_id=pool_id)
-            self.pet_pools[pool_id] = new_pool
-            pet_logger.info("Created pet pool with pool ID %s", pool_id)
-            return new_pool
+        pool, created = self.pet_pools.get_or_create(
+            pool_id, lambda: PetPool.objects.create(pool_id=pool_id)
+        )
+        if created:
+            self.logger.info("Created pet pool with pool ID %s", pool_id)
+        return pool
+
+    @override
+    def build_instance(self, record: PetRecord) -> PetPull:
+        pet_variant = self._get_variant(record)
+        pool = self._get_pool(record.pool_id)
+        return PetPull(
+            id=record.id, time=record.aware_time, pool=pool, pet_variant=pet_variant, uid=record.uid
+        )
+
+    @override
+    def new_item_count(self) -> int:
+        return self.variants.created
+
+    @override
+    def unknown_key(self, record: PetRecord) -> str:
+        return record.item_id

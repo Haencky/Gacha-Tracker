@@ -53,5 +53,5 @@ class BannerEditForm(forms.ModelForm):
         labels = {"featured_item": _("Featured item")}
         widgets = {
             "name": forms.TextInput(attrs={"class": "input w-full"}),
-            "featured_item": forms.Select(attrs={"class": "select w-full"}),
+            "featured_item": forms.Select(attrs={"class": "select w-full appearance-none"}),
         }

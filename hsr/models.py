@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -5,6 +7,9 @@ from core.models import AbstractAttribute, AbstractItem, AbstractPityPull
 
 from .choices import ChromaAppearance, GachaTypes, ItemTypes
 from .constants import CELESTIAL_INVITES
+
+if TYPE_CHECKING:
+    from django.db.models.manager import RelatedManager
 
 # Create your models here.
 
@@ -68,6 +73,8 @@ class Item(AbstractItem):
         item_type(str): either 'LIGHT CONE' or 'CHARACTER'
     """
 
+    warps: RelatedManager[Warp]
+
     objects = ItemManager()
     path = models.ForeignKey(
         Path,
@@ -123,6 +130,7 @@ class Banner(models.Model):
         gacha_id(str): banner ID provided by HoYos API
     """
 
+    warps: RelatedManager[Warp]
     name = models.CharField(
         max_length=50, verbose_name=_("Name"), help_text=_("Banner name"), blank=True
     )
@@ -145,7 +153,7 @@ class Banner(models.Model):
         max_length=30,
         verbose_name=_("Gacha Type"),
         help_text=_("Banner type the banner belongs to"),
-        choices=GachaTypes,
+        choices=GachaTypes.choices,
     )
 
     class Meta:
@@ -175,7 +183,7 @@ class Warp(AbstractPityPull):
         max_length=50,
         verbose_name=_("Gacha Type"),
         help_text=_("Identifier of the gacha pool (e.g. 1 for Stellar Warp)"),
-        choices=GachaTypes,
+        choices=GachaTypes.choices,
     )
 
     @property

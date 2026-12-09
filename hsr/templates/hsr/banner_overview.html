@@ -28,7 +28,7 @@
                         <div class="badge {% if not b.featured_pulls and not b.lost %} badge-info {% elif not b.featured_pulls %}badge-error {% elif b.featured_pulls and b.lost %} badge-warning{% else %} badge-success {% endif %}">
                             {{ b.featured_pulls }}/{{ b.featured_pulls|add:b.lost }}
                         </div>
-                        {% include "hsr/partials/badge_pulls.html" with pulls=b.pulls %}
+                        {% include "hsr/partials/badge_pulls.html" with pulls=b.pull_count %}
                     </div>
                 </div>
             </a>

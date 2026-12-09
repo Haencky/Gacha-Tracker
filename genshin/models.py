@@ -127,13 +127,6 @@ class Wish(AbstractPityPull):
     gacha_type = models.CharField(
         max_length=30, verbose_name=_("Gacha Type"), choices=GachaTypes.choices
     )
-    item = models.ForeignKey(
-        Item,
-        verbose_name=_("Item"),
-        help_text=_("Item obtained in this wish"),
-        on_delete=models.PROTECT,
-        related_name="wishes",
-    )
 
     class Meta(AbstractPityPull.Meta):
         verbose_name = _("Wish")

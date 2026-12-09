@@ -1,3 +1,7 @@
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    pass
 from pathlib import Path
 
 from django.db import models
@@ -46,6 +50,8 @@ class AbstractItem(models.Model):
         icon(str|None): reference to icon image
         guide(str): url to prydwen (or other guide) link
     """
+
+    # pulls: RelatedManager[type[AbstractPull]]
 
     item_id = models.CharField(
         max_length=50, verbose_name=_("Item ID"), help_text=_("Unique ID"), primary_key=True
@@ -106,7 +112,7 @@ class AbstractPull(models.Model):
         "Item",
         help_text=_("Item obtained in pull"),
         verbose_name=_("Item"),
-        related_name="%(class)ss",
+        related_name="pulls",
         on_delete=models.PROTECT,
     )
 

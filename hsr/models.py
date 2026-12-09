@@ -73,7 +73,7 @@ class Item(AbstractItem):
         item_type(str): either 'LIGHT CONE' or 'CHARACTER'
     """
 
-    warps: RelatedManager[Warp]
+    pulls: RelatedManager[Warp]
 
     objects = ItemManager()
     path = models.ForeignKey(
@@ -130,7 +130,7 @@ class Banner(models.Model):
         gacha_id(str): banner ID provided by HoYos API
     """
 
-    warps: RelatedManager[Warp]
+    pulls: RelatedManager[Warp]
     name = models.CharField(
         max_length=50, verbose_name=_("Name"), help_text=_("Banner name"), blank=True
     )
@@ -177,7 +177,7 @@ class Warp(AbstractPityPull):
         models.PROTECT,
         verbose_name=_("Banner"),
         help_text=_("Banner pull was made"),
-        related_name="warps",
+        related_name="pulls",
     )
     gacha_type = models.CharField(
         max_length=50,

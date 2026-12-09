@@ -68,7 +68,7 @@
                 <div class="stats stats-vertical sm:stats-horizontal bg-base-200 shadow">
                     <div class="stat">
                         <div class="stat-title">{% translate "Pulls" %}</div>
-                        <div class="stat-value">{{ banner.pulls }}</div>
+                        <div class="stat-value">{{ banner.pull_count }}</div>
                         {% if banner.first_time %}
                             <div class="stat-desc">{% translate "First:" %} {{ banner.first_time|date:"d.m.Y" }}</div>
                         {% endif %}
@@ -89,7 +89,7 @@
                     </div>
                 </div>
                 <!--rarity distribution-->
-                {% if banner.pulls %}
+                {% if banner.pull_count %}
                     {# svg attributes instead of inline styles, stringformat keeps a dot as decimal separator #}
                     <svg class="block h-2 w-full overflow-hidden rounded-full bg-base-300" viewBox="0 0 100 1" preserveAspectRatio="none" role="img" aria-label="{% for s in distribution %}{{ s.rarity }}★ {{ s.count }}{% if not forloop.last %}, {% endif %}{% endfor %}">
                         {% for s in distribution %}

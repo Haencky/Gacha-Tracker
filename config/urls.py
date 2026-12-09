@@ -27,6 +27,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("core.urls")),
     path("hsr/", include("hsr.urls", namespace="hsr")),
+    path("genhin/", include("genshin.urls", namespace="genshin")),
     path("accounts/login/", LoginView.as_view(), name="login"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
     path("accounts/setup/", setup, name="setup"),

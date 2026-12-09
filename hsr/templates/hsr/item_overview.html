@@ -95,8 +95,8 @@
                                      class="size-6" />
                             </div>
                         {% endif %}
-                        {% if item.pulls %}
-                            {% include "hsr/partials/badge_pulls.html" with pulls=item.pulls %}
+                        {% if item.pull_count %}
+                            {% include "hsr/partials/badge_pulls.html" with pulls=item.pull_count %}
                         {% endif %}
                     </div>
                 </div>

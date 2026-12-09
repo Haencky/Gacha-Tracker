@@ -265,13 +265,13 @@ def detail_item(request, item_id: str):
     """
 
     item = get_object_or_404(
-        Item.objects.annotate(pulls=Count("warps"))
+        Item.objects.annotate(pull_count=Count("pulls"))
         .annotate(featured_pulls_total=Sum("warps__featured_pity"))
         .annotate(featured_pull_avg=Avg("warps__featured_pity"))
         .select_related("damage_type", "path"),
         item_id=item_id,
     )
-    warps = item.warps.order_by("-id")
+    warps = item.pulls.order_by("-id")
     count = len(warps)
     eidolon = min(count - 1, 6)
     lvl = min(count, 5)
@@ -279,7 +279,7 @@ def detail_item(request, item_id: str):
     return render(
         request,
         "hsr/item_detail.html",
-        {"item": item, "warps": warps, "count": count, "eidolon": eidolon, "lvl": lvl},
+        {"item": item, "pulls": warps, "count": count, "eidolon": eidolon, "lvl": lvl},
     )
 
 
@@ -293,9 +293,9 @@ def overview_item(request):
     items = (
         Item.objects.select_related("path", "damage_type")
         .all()
-        .annotate(pulls=Count("warps"))
-        .annotate(eidolon=Least(F("pulls") - 1, 6), lvl=Least(F("pulls"), 5))
-        .order_by("-rarity", "-pulls", "item_type", "name")
+        .annotate(pull_count=Count("pulls"))
+        .annotate(eidolon=Least(F("pull_count") - 1, 6), lvl=Least(F("pull_count"), 5))
+        .order_by("-rarity", "-pull_count", "item_type", "name")
     )
 
     if rar:
@@ -334,10 +334,10 @@ def overview_banner(request, gacha_type: str):
         Banner.objects.select_related("featured_item")
         .filter(gacha_type=gacha_type)
         .annotate(
-            pulls=Count("warps"),
-            first_pull=Min("warps__id"),
-            featured_pulls=Count("warps", filter=Q(warps__item=F("featured_item"))),
-            lost=Count("warps", filter=Q(warps__fifty_fifty=FiftyFifty.LOST)),
+            pull_count=Count("pulls"),
+            first_pull=Min("pulls__id"),
+            featured_pulls=Count("pulls", filter=Q(pulls__item=F("featured_item"))),
+            lost=Count("pulls", filter=Q(pulls__fifty_fifty=FiftyFifty.LOST)),
         )
         .order_by("-first_pull")
     )
@@ -383,30 +383,30 @@ def detail_banner(request, banner_id):
     four = Q(warps__item__rarity=4)
     banner = get_object_or_404(
         Banner.objects.select_related("featured_item").annotate(
-            pulls=Count("warps"),
-            five=Count("warps", filter=Q(warps__item__rarity=5)),
-            four=Count("warps", filter=four),
+            pull_count=Count("pulls"),
+            five=Count("pulls", filter=Q(warps__item__rarity=5)),
+            four=Count("pulls", filter=four),
             four_characters=Count(
-                "warps", filter=four & Q(warps__item__item_type=ItemTypes.CHARACTER)
+                "pulls", filter=four & Q(warps__item__item_type=ItemTypes.CHARACTER)
             ),
             four_light_cones=Count(
-                "warps", filter=four & Q(warps__item__item_type=ItemTypes.LIGHT_CONE)
+                "pulls", filter=four & Q(warps__item__item_type=ItemTypes.LIGHT_CONE)
             ),
-            featured_pulls=Count("warps", filter=Q(warps__item=F("featured_item"))),
-            lost=Count("warps", filter=Q(warps__fifty_fifty=FiftyFifty.LOST)),
+            featured_pulls=Count("pulls", filter=Q(warps__item=F("featured_item"))),
+            lost=Count("pulls", filter=Q(warps__fifty_fifty=FiftyFifty.LOST)),
             first_time=Min("warps__time"),
             last_time=Max("warps__time"),
         ),
         gacha_id=banner_id,
     )
-    warps = list(banner.warps.select_related("item").order_by("-id"))
+    warps = list(banner.pulls.select_related("item").order_by("-id"))
     items = (
         Item.objects.filter(warps__banner=banner, rarity__gte=4)
-        .annotate(obtained=Count("warps"))
+        .annotate(obtained=Count("pulls"))
         .order_by("-rarity", "-obtained", "name")
     )
-    three = banner.pulls - banner.five - banner.four  # ty: ignore[missing-attribute]
-    total = banner.pulls or 1  # ty: ignore[missing-attribute]
+    three = banner.pull_count - banner.five - banner.four  # ty: ignore[missing-attribute]
+    total = banner.pull_count or 1  # ty: ignore[missing-attribute]
 
     return render(
         request,
@@ -415,7 +415,7 @@ def detail_banner(request, banner_id):
             "banner": banner,
             "item_type": ITEM_TYPES.get(banner.gacha_type),
             "has_50_50": banner.gacha_type in FEATURED_TYPES,
-            "warps": warps,
+            "pulls": warps,
             "items": items,
             "five_pities": [w.pity for w in reversed(warps) if w.item.rarity == 5],
             "distribution": _distribution([(5, banner.five), (4, banner.four), (3, three)], total),  # ty: ignore[missing-attribute]

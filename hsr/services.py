@@ -192,7 +192,7 @@ def assign_featured_items() -> ServiceCount:
     missing = Banner.objects.filter(featured_item__isnull=True, gacha_type__in=FEATURED_TYPES)
     failed = 0
     for b in missing:
-        warps = b.warps
+        warps = b.pulls
         featured: Warp | None = (
             warps.filter(item__rarity=5).exclude(item__item_id__in=CELESTIAL_INVITES).first()
         )

@@ -23,7 +23,7 @@ CELESTIAL_INVITES = [
     "23013",  # Time Waits for No One
 ]
 
-HARD_PITYS = {
+HARD_PITYS: dict[str, int] = {
     GachaTypes.STELLAR: 90,
     GachaTypes.DEPARTURE: 80,
     GachaTypes.CHARACTER_EVENT: 90,

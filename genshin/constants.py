@@ -1,3 +1,5 @@
+from .choices import GachaTypes
+
 STANDARD_ITEMS = frozenset(
     [
         "10000079",  # Dehya
@@ -38,3 +40,14 @@ ELEMENT_NAMES = {
     "Fire": "Pyro",
     "Ice": "Cryo",
 }
+
+HARD_PITYS: dict[str, int] = {
+    GachaTypes.BEGINNER: 80,
+    GachaTypes.CHARACTER_EVENT: 90,
+    GachaTypes.CHARACTER_EVENT_2: 90,
+    GachaTypes.STANDARD: 90,
+    GachaTypes.WEAPON_EVENT: 80,
+    GachaTypes.CHRONICLED: 90,
+}
+
+FEATURED_TYPES = [GachaTypes.CHARACTER_EVENT, GachaTypes.CHARACTER_EVENT_2, GachaTypes.WEAPON_EVENT]

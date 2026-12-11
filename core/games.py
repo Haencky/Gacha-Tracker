@@ -1,11 +1,18 @@
-from django.apps import apps
+from collections.abc import Collection
+from typing import TYPE_CHECKING, cast
+
+from django.apps import AppConfig, apps
+from django.db.models import TextChoices
+
+if TYPE_CHECKING:
+    from core.models import AbstractPull
 
 
 def all_games():
     """
     Return all games identified by their game key (normally the UIGF Key)
     """
-    return [c for c in apps.get_app_configs() if getattr(c, "game_key", None)]
+    return [c for c in apps.get_app_configs() if isinstance(c, GameConfig)]
 
 
 def by_uigf_key(key: str):
@@ -33,3 +40,28 @@ def visible_games():
     """Return all games that are not hidden in the settings."""
     hidden = hidden_game_keys()
     return [g for g in all_games() if g.game_key not in hidden]
+
+
+class GameConfig(AppConfig):
+    game_key: str
+    verbose_name: str
+    slug: str
+    pull_model_name: str
+    gacha_types: type[TextChoices]
+    hard_pitys: dict[str, int]
+    featured_types: Collection[str]
+    currency_per_pull: int
+    price_per_pull: float
+    currency_icon: str
+    pull_icon: str
+
+    @property
+    def url_name(self) -> str:
+        return f"{self.slug}:index"
+
+    @property
+    def pull_model(self) -> type[AbstractPull]:
+        return cast("type[AbstractPull]", self.get_model(self.pull_model_name))
+
+    def summary(self) -> int:
+        return self.pull_model._default_manager.count()

@@ -1,7 +1,9 @@
 {% extends "hsr/base.html" %}
 {% load i18n %}
 {% load static %}
-{% block title %}Honkai: Star Rail · {{ block.super }}{% endblock title %}
+{% block title %}
+    Honkai: Star Rail · {{ block.super }}
+{% endblock title %}
 {% block content %}
     <div>
         <div class="mb-6 flex items-center justify-between gap-4">
@@ -13,19 +15,15 @@
             {% if t.count %}
                 <div class="card card-side bg-base-100 shadow-sm">
                     <figure class="w-32 shrink-0 bg-base-300">
-                        {% if t.last_win.portrait %}
-                            <img src="{{ t.last_win.portrait.url }}"
-                                 alt="{{ t.last_win.name }}"
-                                 class="h-full w-full object-cover"
-                                 loading="lazy">
-                        {% else %}
-                            {% include "hsr/partials/unknown_item.html" with item_type=t.item_type %}
-                        {% endif %}
+                        <img src="{{ t.image_url }}"
+                             alt="{{ t.last_win.name }}"
+                             class="h-full w-full object-cover {% if not t.last_win %}grayscale opacity-50{% endif %}"
+                             loading="lazy">
                     </figure>
                     <div class="card-body gap-3 p-4">
                         <div class="flex items-start justify-between gap-2">
                             <h2 class="card-title text-base">{{ t.label }}</h2>
-                            {% include "hsr/partials/badge_pulls.html" with pulls=t.count %}
+                            {% include "core/partials/components.html#badge" with value=t.count icon_url=game.pull_icon_url %}
                         </div>
                         <div>
                             <div class="flex items-baseline justify-between">

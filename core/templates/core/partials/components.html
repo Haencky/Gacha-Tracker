@@ -1,0 +1,12 @@
+{% partialdef badge %}
+<span class="badge {{ variant|default:'badge-outline' }} badge-lg gap-1 {{ extra_class }}">
+    {% if value %}{{ value }}{% endif %}
+    {% if icon_url %}
+        <img src="{{ icon_url }}"
+             alt="{{ label }}"
+             loading="lazy"
+             class="{{ icon_class|default:'h-5 w-auto' }}">
+    {% endif %}
+    {{ label }}
+</span>
+{% endpartialdef %}

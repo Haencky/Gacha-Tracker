@@ -14,11 +14,14 @@
     <div class="grid gap-6 md:grid-cols-[auto_1fr]">
         <!--portrait-->
         <div class="self-start md:sticky md:top-4">
-            {% if banner.featured_item.portrait %}
-                {% include "hsr/partials/item_portrait.html" with item=banner.featured_item size="lg" hide=True only %}
+            {% if banner.featured_item %}
+                {% include "core/partials/item.html#portrait" with item=banner.featured_item size="lg" plain=True only %}
             {% else %}
                 <div class="w-48 md:w-64 aspect-376/512 overflow-hidden rounded-box">
-                    {% include "hsr/partials/unknown_item.html" with item_type=item_type only %}
+                    <img src="{{ placeholder_url }}"
+                         alt=""
+                         class="aspect-376/512 w-48 md:w-64 object-cover rounded-box grayscale opacity-50"
+                         loading="lazy">
                 </div>
             {% endif %}
         </div>
@@ -40,7 +43,9 @@
                             hx-get="{% url 'hsr:banner-edit' banner.gacha_id %}"
                             hx-target="#modal-content"
                             hx-swap="outerHTML"
-                            hx-on::after-request="document.getElementById('modal').showModal()">{% translate "Edit" %}</button>
+                            hx-on::after-request="document.getElementById('modal').showModal()">
+                        {% translate "Edit" %}
+                    </button>
                 </div>
                 <p class="text-lg opacity-60">
                     <span class="badge badge-outline">{{ banner.get_gacha_type_display }}</span>
@@ -91,10 +96,22 @@
                 <!--rarity distribution-->
                 {% if banner.pull_count %}
                     {# svg attributes instead of inline styles, stringformat keeps a dot as decimal separator #}
-                    <svg class="block h-2 w-full overflow-hidden rounded-full bg-base-300" viewBox="0 0 100 1" preserveAspectRatio="none" role="img" aria-label="{% for s in distribution %}{{ s.rarity }}★ {{ s.count }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+                    <svg class="block h-2 w-full overflow-hidden rounded-full bg-base-300"
+                         viewBox="0 0 100 1"
+                         preserveAspectRatio="none"
+                         role="img"
+                         aria-label="{% for s in distribution %}{{ s.rarity }}★ {{ s.count }}{% if not forloop.last %}, {% endif %}{% endfor %}">
                         {% for s in distribution %}
                             {% if s.count %}
-                                <rect x="{{ s.x|stringformat:'.2f' }}" width="{{ s.width|stringformat:'.2f' }}" height="1" class="{% if s.rarity == 5 %}fill-amber-300{% elif s.rarity == 4 %}fill-purple-500{% else %}fill-blue-400{% endif %}">
+                                <rect x="{{ s.x|stringformat:'.2f' }}" width="{{ s.width|stringformat:'.2f' }}" height="1" class="
+                                {% if s.rarity == 5 %}
+                                    fill-amber-300
+                                {% elif s.rarity == 4 %}
+                                    fill-purple-500
+                                {% else %}
+                                    fill-blue-400
+                                {% endif %}
+                                ">
                                 <title>{{ s.rarity }}★: {{ s.count }}</title>
                                 </rect>
                             {% endif %}
@@ -125,7 +142,7 @@
                 </div>
             {% endif %}
             <!--warps-->
-            {% if warps %}
+            {% if pulls %}
                 <div class="flex flex-col gap-3">
                     <h2 class="text-xl font-semibold">{% translate "Warps" %}</h2>
                     <div class="overflow-x-auto">
@@ -139,7 +156,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for w in warps %}
+                                {% for w in pulls %}
                                     <tr class="{% if w.item.rarity == 3 %}opacity-50{% endif %}">
                                         <td class="whitespace-nowrap">
                                             {% if w.time %}

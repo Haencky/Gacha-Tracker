@@ -1,6 +1,6 @@
 from django.conf import settings
 
-from .games import visible_games
+from .games import by_slug, visible_games
 
 
 def games(request):
@@ -8,6 +8,7 @@ def games(request):
     return {
         "games": visible_games(),
         "current_game": match.namespace if match else None,
+        "game": by_slug(match.namespace) if match else None,
     }
 
 

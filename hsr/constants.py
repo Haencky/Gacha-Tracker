@@ -39,7 +39,7 @@ FEATURED_TYPES = [
     GachaTypes.LIGHT_CONE_COLLABORATION,
 ]
 
-ITEM_TYPES = {
+ITEM_TYPES: dict[str, str] = {
     GachaTypes.STELLAR: ItemTypes.CHARACTER,
     GachaTypes.DEPARTURE: ItemTypes.CHARACTER,
     GachaTypes.CHARACTER_EVENT: ItemTypes.CHARACTER,

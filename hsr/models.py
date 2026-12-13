@@ -4,6 +4,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core.models import AbstractAttribute, AbstractItem, AbstractPityPull
+from hoyo.constants import HOYO_RARITY_RINGS
 
 from .choices import ChromaAppearance, GachaTypes, ItemTypes
 from .constants import CELESTIAL_INVITES
@@ -73,7 +74,13 @@ class Item(AbstractItem):
         item_type(str): either 'LIGHT CONE' or 'CHARACTER'
     """
 
-    pulls: RelatedManager[Warp]
+    PLACEHOLDER = {ItemTypes.CHARACTER: "hsr/1001.png", ItemTypes.LIGHT_CONE: "hsr/21002.png"}
+
+    TYPE_ICONS = {
+        ItemTypes.CHARACTER: "hsr/AvatarIcon.png",
+        ItemTypes.LIGHT_CONE: "hsr/Icon_Light_Cone.webp",
+    }
+    RARITY_RINGS = HOYO_RARITY_RINGS
 
     objects = ItemManager()
     path = models.ForeignKey(
@@ -105,6 +112,17 @@ class Item(AbstractItem):
     @property
     def is_standard(self) -> bool:
         return self.item_id in CELESTIAL_INVITES
+
+    @property
+    def corner_attribute(self) -> DamageType | None:
+        return self.damage_type if self.damage_type else None
+
+    @property
+    def attributes(self) -> list[AbstractAttribute]:
+        attr = [self.path]
+        if self.damage_type:
+            attr.append(self.damage_type)
+        return attr
 
     class Meta(AbstractItem.Meta):
         verbose_name = _("Item")

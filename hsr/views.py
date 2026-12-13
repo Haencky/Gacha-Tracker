@@ -140,6 +140,9 @@ def index(request):
                 "jade": stat.count * 160,
                 "euro": round(stat.count * 2.64, 2),
                 "item_type": ITEM_TYPES[t],
+                "image_url": stat.last_win.portrait_url
+                if stat.last_win
+                else Item.placeholder_url_for(ITEM_TYPES[t]),
             }
         )
 
@@ -266,8 +269,8 @@ def detail_item(request, item_id: str):
 
     item = get_object_or_404(
         Item.objects.annotate(pull_count=Count("pulls"))
-        .annotate(featured_pulls_total=Sum("warps__featured_pity"))
-        .annotate(featured_pull_avg=Avg("warps__featured_pity"))
+        .annotate(featured_pulls_total=Sum("pulls__featured_pity"))
+        .annotate(featured_pull_avg=Avg("pulls__featured_pity"))
         .select_related("damage_type", "path"),
         item_id=item_id,
     )
@@ -305,7 +308,10 @@ def overview_item(request):
     if types:
         items = items.filter(item_type__in=types)
     paths = Path.objects.order_by("name")
-    rarities = Item.objects.values_list("rarity", flat=True).distinct().order_by("-rarity")
+    rarities = [
+        {"value": r, "icon_url": Item.rarity_icon_url_for(r)}
+        for r in Item.objects.values_list("rarity", flat=True).distinct().order_by("-rarity")
+    ]
 
     return render(
         request,
@@ -348,6 +354,7 @@ def overview_banner(request, gacha_type: str):
             "banner": banner,
             "tabs": tabs,
             "item_type": ITEM_TYPES.get(gacha_type),
+            "placeholder_url": Item.placeholder_url_for(ITEM_TYPES[gacha_type]),
             "gacha_type": gacha_type,
         },
     )
@@ -380,28 +387,28 @@ def detail_banner(request, banner_id):
     Args:
         banner_id(str): gacha id of the banner
     """
-    four = Q(warps__item__rarity=4)
+    four = Q(pulls__item__rarity=4)
     banner = get_object_or_404(
         Banner.objects.select_related("featured_item").annotate(
             pull_count=Count("pulls"),
-            five=Count("pulls", filter=Q(warps__item__rarity=5)),
+            five=Count("pulls", filter=Q(pulls__item__rarity=5)),
             four=Count("pulls", filter=four),
             four_characters=Count(
-                "pulls", filter=four & Q(warps__item__item_type=ItemTypes.CHARACTER)
+                "pulls", filter=four & Q(pulls__item__item_type=ItemTypes.CHARACTER)
             ),
             four_light_cones=Count(
-                "pulls", filter=four & Q(warps__item__item_type=ItemTypes.LIGHT_CONE)
+                "pulls", filter=four & Q(pulls__item__item_type=ItemTypes.LIGHT_CONE)
             ),
-            featured_pulls=Count("pulls", filter=Q(warps__item=F("featured_item"))),
-            lost=Count("pulls", filter=Q(warps__fifty_fifty=FiftyFifty.LOST)),
-            first_time=Min("warps__time"),
-            last_time=Max("warps__time"),
+            featured_pulls=Count("pulls", filter=Q(pulls__item=F("featured_item"))),
+            lost=Count("pulls", filter=Q(pulls__fifty_fifty=FiftyFifty.LOST)),
+            first_time=Min("pulls__time"),
+            last_time=Max("pulls__time"),
         ),
         gacha_id=banner_id,
     )
     warps = list(banner.pulls.select_related("item").order_by("-id"))
     items = (
-        Item.objects.filter(warps__banner=banner, rarity__gte=4)
+        Item.objects.filter(pulls__banner=banner, rarity__gte=4)
         .annotate(obtained=Count("pulls"))
         .order_by("-rarity", "-obtained", "name")
     )
@@ -414,6 +421,7 @@ def detail_banner(request, banner_id):
         {
             "banner": banner,
             "item_type": ITEM_TYPES.get(banner.gacha_type),
+            "placeholder_url": Item.placeholder_url_for(ITEM_TYPES[banner.gacha_type]),
             "has_50_50": banner.gacha_type in FEATURED_TYPES,
             "pulls": warps,
             "items": items,

@@ -1,0 +1,15 @@
+{% partialdef portrait %}
+<div class="indicator {% if size != 'lg' %}w-full{% endif %}">
+    {% if item.corner_attribute.icon_url and not plain %}
+        <div class="indicator-item indicator-top indicator-end">
+            <img src="{{ item.corner_attribute.icon_url }}"
+                 alt="{{ item.corner_attribute.name }}"
+                 loading="lazy"
+                 class="rounded-full bg-base-100 p-1 {% if size == 'lg' %}size-10{% else %}size-7{% endif %}">
+        </div>
+    {% endif %}
+    <img src="{{ item.portrait_url }}"
+         alt="{{ item.name }}"
+         class="rounded-box {% if not plain %}ring-2 {{ item.rarity_ring }}{% endif %} {% if size == 'lg' %}w-48 md:w-64{% else %}aspect-376/512 object-cover w-full{% endif %} {% if item.pull_count == 0 %}grayscale opacity-50{% endif %}">
+</div>
+{% endpartialdef %}

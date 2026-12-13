@@ -1,10 +1,12 @@
+from abc import abstractmethod
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    pass
+    from django.db.models.manager import RelatedManager
 from pathlib import Path
 
 from django.db import models
+from django.templatetags.static import static
 from django.utils.deconstruct import deconstructible
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
@@ -51,7 +53,11 @@ class AbstractItem(models.Model):
         guide(str): url to prydwen (or other guide) link
     """
 
-    # pulls: RelatedManager[type[AbstractPull]]
+    PLACEHOLDER: dict[str, str]
+    TYPE_ICONS: dict[str, str]
+    RARITY_RINGS: dict[int, str]  # rarity colors
+
+    pulls: RelatedManager[AbstractPull]
 
     item_id = models.CharField(
         max_length=50, verbose_name=_("Item ID"), help_text=_("Unique ID"), primary_key=True
@@ -77,11 +83,68 @@ class AbstractItem(models.Model):
     )
     guide = models.URLField(blank=True, verbose_name=_("Guide"), help_text=_("Link to build guide"))
 
+    item_type = models.CharField(max_length=50, verbose_name=_("Item Type"))
+
     class Meta:
         abstract = True
 
     def __str__(self):
         return f"{self.name} ({self.item_id})"
+
+    @property
+    @abstractmethod
+    def corner_attribute(self) -> AbstractAttribute | None:
+        """
+        Attribute to be shown in the portrait corner (e.g. element), None if there is none
+        """
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def attributes(self) -> list[AbstractAttribute]:
+        """
+        Attributes shown as badges on detail pages, without None entries
+        """
+        raise NotImplementedError
+
+    @property
+    def portrait_url(self) -> str:
+        if self.portrait:
+            return self.portrait.url
+        return self.placeholder_url_for(self.item_type)
+
+    @classmethod
+    def rarity_icon_url_for(cls, rarity: int) -> str:
+        """
+        Static rarity icon for any rarity, usable without any instance
+        """
+        return static(f"{cls._meta.app_label}/Rarity{rarity}.png")
+
+    @property
+    def rarity_icon_url(self) -> str:
+        """
+        Static rarity icon by convention <app_label>/Rarity<rarity>.png
+        """
+        return self.rarity_icon_url_for(self.rarity)
+
+    @property
+    def type_icon_url(self) -> str | None:
+        path = self.TYPE_ICONS.get(self.item_type)
+        return static(path) if path else None
+
+    @classmethod
+    def placeholder_url_for(cls, item_type: str) -> str:
+        """
+        Returns the placeholder image for missing items, based on item type
+        """
+        return static(cls.PLACEHOLDER[item_type])
+
+    @property
+    def rarity_ring(self) -> str:
+        """
+        Returns the rarity ring class based on rarity
+        """
+        return self.RARITY_RINGS.get(self.rarity, "ring-base-300")
 
 
 class AbstractPull(models.Model):
@@ -198,6 +261,10 @@ class AbstractAttribute(models.Model):
 
     def __str__(self):
         return f"{self.name}"
+
+    @property
+    def icon_url(self) -> str | None:
+        return self.icon.url if self.icon else None
 
 
 class GameSettings(models.Model):

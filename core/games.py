@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, cast
 
 from django.apps import AppConfig, apps
 from django.db.models import TextChoices
+from django.templatetags.static import static
 
 if TYPE_CHECKING:
     from core.models import AbstractPull
@@ -23,6 +24,10 @@ def by_uigf_key(key: str):
         key(str): str to identify the game
     """
     return next((c for c in all_games() if c.game_key == key), None)
+
+
+def by_slug(slug: str) -> GameConfig | None:
+    return next((c for c in all_games() if c.slug == slug), None)
 
 
 def game_summary():
@@ -62,6 +67,10 @@ class GameConfig(AppConfig):
     @property
     def pull_model(self) -> type[AbstractPull]:
         return cast("type[AbstractPull]", self.get_model(self.pull_model_name))
+
+    @property
+    def pull_icon_url(self) -> str:
+        return static(self.pull_icon)
 
     def summary(self) -> int:
         return self.pull_model._default_manager.count()

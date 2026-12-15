@@ -14,9 +14,10 @@ from django.utils.translation import ngettext
 from django.views import generic
 
 from core.choices import FiftyFifty
+from core.context import index_context
 from core.exceptions import ItemCatalogItemDoesNotExistError
+from core.games import get_game
 from core.importer import ImportResult
-from core.services.stats import Stats, get_stats
 from hoyo.exceptions import (
     ApiError,
     AuthkeyError,
@@ -26,7 +27,7 @@ from hoyo.exceptions import (
 from hsr.exceptions import FileError, UIDError
 
 from .choices import GachaTypes, ItemTypes
-from .constants import CELESTIAL_INVITES, FEATURED_TYPES, HARD_PITYS, ITEM_TYPES
+from .constants import CELESTIAL_INVITES, FEATURED_TYPES, ITEM_TYPES
 from .forms import AddItemForm, BannerEditForm, ImportFileForm, ImportUrlForm
 from .importer import (
     HsrWarpParser,
@@ -115,38 +116,7 @@ def _render_import(
 
 
 def index(request):
-    types = []
-    for t in GachaTypes:
-        warps = (
-            Warp.objects.filter(gacha_type=t)
-            .select_related("item", "banner__featured_item")
-            .order_by("id")
-        )
-        stat: Stats = get_stats(warps, t in FEATURED_TYPES)
-        types.append(
-            {
-                "label": t.label,
-                "max_pity": HARD_PITYS[t],
-                "count": stat.count,
-                "guaranteed": stat.guaranteed,
-                "last_win": stat.last_win,
-                "current_pity": stat.current_pity,
-                "success": stat.success_50_50,
-                "attempts_50_50": stat.attempts_50_50,
-                "winrate": round(float(stat.success_50_50) / float(stat.attempts_50_50), 2) * 100
-                if stat.attempts_50_50
-                else None,
-                "expected_pity": round(stat.expected_pity, 2) if stat.expected_pity else None,
-                "jade": stat.count * 160,
-                "euro": round(stat.count * 2.64, 2),
-                "item_type": ITEM_TYPES[t],
-                "image_url": stat.last_win.portrait_url
-                if stat.last_win
-                else Item.placeholder_url_for(ITEM_TYPES[t]),
-            }
-        )
-
-    return render(request, "hsr/index.html", {"types": types})
+    return render(request, "core/game_index.html", {"types": index_context(get_game("hsr"))})
 
 
 def import_api_view(request):

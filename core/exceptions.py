@@ -20,3 +20,13 @@ class ItemCatalogItemDoesNotExistError(ItemCatalogError):
     """
     Error if item_id does not exists in response json
     """
+
+
+class NoSuchGameError(Exception):
+    """
+    Error if no game was registered for given slug
+    """
+
+    def __init__(self, msg: str, slug: str):
+        super().__init__(msg)
+        self.slug = slug

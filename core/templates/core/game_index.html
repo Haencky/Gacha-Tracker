@@ -1,13 +1,13 @@
-{% extends "hsr/base.html" %}
+{% extends game.base_template %}
 {% load i18n %}
 {% load static %}
 {% block title %}
-    Honkai: Star Rail · {{ block.super }}
+    {{ game.verbose_name }} · {{ block.super }}
 {% endblock title %}
 {% block content %}
     <div>
         <div class="mb-6 flex items-center justify-between gap-4">
-            <h1 class="text-2xl font-bold">Honkai: Star Rail</h1>
+            <h1 class="text-2xl font-bold">{{ game.verbose_name }}</h1>
         </div>
     </div>
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -63,10 +63,8 @@
                         </div>
                         <div class="card-actions mt-auto items-center justify-between text-sm">
                             <span class="font-mono text-success inline-flex items-center gap-1">
-                                <img src='{% static "hsr/jade.png" %}'
-                                     alt='{% translate "Jade" %}'
-                                     class="size-[1.5em]" />
-                            {{ t.jade|floatformat:"0g" }}</span>
+                                <img src={{ game.currency_icon_url }} alt={{ game.currency_name }} class="size-[1.5em]" />
+                            {{ t.currency|floatformat:"0g" }}</span>
                             <span class="opacity-60">{{ t.euro|floatformat:"2g" }} €</span>
                         </div>
                     </div>

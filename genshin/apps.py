@@ -1,6 +1,6 @@
 from core.games import GameConfig
 from genshin.choices import GachaTypes
-from genshin.constants import FEATURED_TYPES, HARD_PITYS
+from genshin.constants import FEATURED_TYPES, HARD_PITYS, ITEM_TYPES
 
 
 class GenshinConfig(GameConfig):
@@ -17,3 +17,4 @@ class GenshinConfig(GameConfig):
     price_per_pull = 2.64
     currency_icon = "genshin/primogem.png"
     pull_icon = "genshin/wish.png"
+    item_types = ITEM_TYPES

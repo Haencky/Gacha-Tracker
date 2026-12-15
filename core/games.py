@@ -5,8 +5,10 @@ from django.apps import AppConfig, apps
 from django.db.models import TextChoices
 from django.templatetags.static import static
 
+from core.exceptions import NoSuchGameError
+
 if TYPE_CHECKING:
-    from core.models import AbstractPull
+    from core.models import AbstractItem, AbstractPull
 
 
 def all_games():
@@ -28,6 +30,13 @@ def by_uigf_key(key: str):
 
 def by_slug(slug: str) -> GameConfig | None:
     return next((c for c in all_games() if c.slug == slug), None)
+
+
+def get_game(slug: str) -> GameConfig:
+    game = by_slug(slug)
+    if game is None:
+        raise NoSuchGameError(msg=f"Could not find a game for {slug}", slug=slug)
+    return game
 
 
 def game_summary():
@@ -58,7 +67,9 @@ class GameConfig(AppConfig):
     currency_per_pull: int
     price_per_pull: float
     currency_icon: str
+    currency_name: str
     pull_icon: str
+    item_types: dict[str, str]
 
     @property
     def url_name(self) -> str:
@@ -71,6 +82,18 @@ class GameConfig(AppConfig):
     @property
     def pull_icon_url(self) -> str:
         return static(self.pull_icon)
+
+    @property
+    def item_model(self) -> type[AbstractItem]:
+        return cast("type[AbstractItem]", self.pull_model._meta.get_field("item").related_model)
+
+    @property
+    def base_template(self) -> str:
+        return f"{self.slug}/base.html"
+
+    @property
+    def currency_icon_url(self) -> str:
+        return static(self.currency_icon)
 
     def summary(self) -> int:
         return self.pull_model._default_manager.count()

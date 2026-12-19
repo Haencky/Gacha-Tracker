@@ -5,9 +5,9 @@
     <div class="tabs tabs-border mt-6">
         {% for t in tabs %}
             <a role="tab"
-               class="tab {% if t == pet_type %} tab-active {% endif %}"
+               class="tab {% if t == pet_type %}tab-active{% endif %}"
                href='{% url "hsr:pet-overview" t.type_id %}'
-               {% if t.type_id == pet_type %} aria-selected="true" {% endif %}>{{ t.type_name }}</a>
+               {% if t.type_id == pet_type %}aria-selected="true"{% endif %}>{{ t.type_name }}</a>
         {% endfor %}
     </div>
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 mt-6">
@@ -20,7 +20,7 @@
                     </h2>
                     <div class="card-actions justify-between mt-auto">
                         {% if pet.count %}
-                            {% include "hsr/partials/badge_pulls.html" with pulls=pet.count %}
+                            {% include "core/partials/components.html#badge" with value=pet.count icon_url=game.pull_icon_url %}
                         {% endif %}
                     </div>
                 </div>

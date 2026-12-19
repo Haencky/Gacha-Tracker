@@ -4,6 +4,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core.models import AbstractAttribute, AbstractItem, AbstractPityPull
+from hoyo.constants import HOYO_RARITY_RINGS
 
 from .choices import GachaTypes, ItemTypes
 from .constants import STANDARD_ITEMS
@@ -62,7 +63,6 @@ class ItemManager(models.Manager):
             item_id=entry.item_id,
             item_type=entry.item_type,
             rarity=int(rarity),
-            image_slug=entry.img_link,
         )
 
 
@@ -70,6 +70,13 @@ class Item(AbstractItem):
     """
     General Item
     """
+
+    PLACEHOLDER = {ItemTypes.CHARACTER: "genshin/barbara_card.webp", ItemTypes.WEAPON: "11301.webp"}
+    TYPE_ICONS = {
+        ItemTypes.CHARACTER: "genshin/Item_Character.webp",
+        ItemTypes.WEAPON: "genshin/Icon_Inventory_Weapons.webp",
+    }
+    RARITY_RINGS = HOYO_RARITY_RINGS
 
     objects = ItemManager()
     element = models.ForeignKey(
@@ -95,10 +102,6 @@ class Item(AbstractItem):
         choices=ItemTypes.choices,
         verbose_name=_("Item Type"),
         help_text=_("Type of item"),
-    )
-
-    image_slug = models.CharField(
-        max_length=30, verbose_name=_("Image Slug"), help_text=_("Part of image url")
     )
 
     class Meta:

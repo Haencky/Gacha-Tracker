@@ -67,7 +67,7 @@ class PaginationParser[R: AbstractPullRecord](AbstractParser[R]):
             page = self.fetch_page(stream, cursor)
             records.extend(page)
             next_cursor = self.next_cursor(page)
-            if cursor is None:
+            if next_cursor is None:
                 self.logger.debug("Fetched %d records for stream %s", len(records), stream)
                 return records
             elif next_cursor == cursor:

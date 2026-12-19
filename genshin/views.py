@@ -1,9 +1,14 @@
 from django.shortcuts import render
 
+from core.context import index_context
+from core.games import get_game
+
 
 # Create your views here.
 def index(request):
-    return render(request, "genshin/index.html", {})
+    return render(
+        request, "core/game_index.html", context={"types": index_context(get_game("genshin"))}
+    )
 
 
 def import_view(request):

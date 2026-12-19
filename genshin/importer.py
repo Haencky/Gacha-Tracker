@@ -28,7 +28,6 @@ UIGF_API = "https://api.uigf.org/translate/"
 # item_name: item_name
 
 GAME_DATA_URL = "https://gi.yatta.moe/api/v2/en/{item_type}/{item_id}"
-IMAGE_URL = "https://gi.yatta.moe/assets/UI/{icon}.png"  # icon is defined in GAME_DATA_URL response
 HOYO_API = "https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog"
 CHARACTER_ID_MIN = 10000000
 GUIDE_URL = "https://www.prydwen.gg/genshin-impact/characters/{char_slug}"
@@ -52,7 +51,6 @@ class ItemRecord:
     Attributes:
         name(str): item name
         item_id(str): item id
-        img_link(str): link to image
         item_type(str): item type (chosen from ItemTypes)
         weapon(str): weapon type
         element(str): element
@@ -62,13 +60,11 @@ class ItemRecord:
         self,
         name: str,
         item_id: str,
-        img_link: str,
         weapon: str | None = None,
         element: str | None = None,
     ):
         self.name = name
         self.item_id = item_id
-        self.img_link = img_link
         self.item_type = (
             ItemTypes.CHARACTER if int(item_id) >= CHARACTER_ID_MIN else ItemTypes.WEAPON
         )
@@ -193,13 +189,13 @@ def get_item_info(item_id: str) -> ItemRecord:
         weapon = WEAPON_NAMES.get(weapon_raw, None)
         element_raw = data["element"]
         element = ELEMENT_NAMES.get(element_raw, None)
+
     else:
         weapon = data["type"]
         element = None
     return ItemRecord(
         name=data["name"],
         item_id=data["id"],
-        img_link=data["icon"],
         weapon=weapon,
         element=element,
     )

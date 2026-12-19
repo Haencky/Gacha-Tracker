@@ -60,3 +60,8 @@ ITEM_TYPES: dict[str, str] = {
     GachaTypes.WEAPON_EVENT: ItemTypes.WEAPON,
     GachaTypes.CHRONICLED: ItemTypes.CHARACTER,
 }
+
+IMAGE_URL = "https://cdn.prydwen.gg/images/genshin-impact/{item_type}/{name}{img_type}.webp"
+# item type in {"weapons", "characters"}
+# name = weapon_id or character_name
+# img type (only available for characters) in {"_card", "_icon"} with leading "_"

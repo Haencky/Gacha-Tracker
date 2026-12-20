@@ -1,6 +1,7 @@
 from collections.abc import Collection
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
+from django import forms
 from django.apps import AppConfig, apps
 from django.db.models import TextChoices
 from django.templatetags.static import static
@@ -8,6 +9,7 @@ from django.templatetags.static import static
 from core.exceptions import NoSuchGameError
 
 if TYPE_CHECKING:
+    from core.importer import ImportJob, ImportMessage
     from core.models import AbstractItem, AbstractPull
 
 
@@ -70,6 +72,10 @@ class GameConfig(AppConfig):
     currency_name: str
     pull_icon: str
     item_types: dict[str, str]
+    # form for the api import, cleaned_data is passed to api_imports. None: no api import
+    api_form_class: type[forms.Form] | None = None
+    # shell command copying the import url, shown on the import page
+    import_command: str = ""
 
     @property
     def url_name(self) -> str:
@@ -94,6 +100,37 @@ class GameConfig(AppConfig):
     @property
     def currency_icon_url(self) -> str:
         return static(self.currency_icon)
+
+    @property
+    def api_import_url_name(self) -> str:
+        return f"{self.slug}:import-api"
+
+    def api_imports(self, data: dict[str, Any]) -> list[ImportJob]:
+        """
+        Builds the import jobs for an api import
+
+        Args:
+            data(dict): cleaned_data of api_form_class
+
+        Returns:
+            jobs(list[ImportJob]): jobs to be run, each one is handled on its own
+        """
+        raise NotImplementedError
+
+    def after_import(self) -> list[ImportMessage]:
+        """
+        Runs after an import wrote anything (assign items, recalculate pity, download images...)
+        Overrides should call super() to keep the pity up to date
+
+        Returns:
+            messages(list[ImportMessage]): messages for the user
+        """
+        from core.models import AbstractPityPull
+        from core.services.pity import recalculate_pity
+
+        if issubclass(self.pull_model, AbstractPityPull):
+            recalculate_pity(self)
+        return []
 
     def summary(self) -> int:
         return self.pull_model._default_manager.count()

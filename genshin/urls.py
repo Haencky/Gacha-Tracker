@@ -6,5 +6,5 @@ from . import views
 
 urlpatterns = [
     path("", views.index, name="index"),
-    path("import/", views.import_view, name="import"),
+    path("import/api/", views.import_api_view, name="import-api"),
 ]

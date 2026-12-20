@@ -17,7 +17,7 @@ from core.importer import (
 from hoyo.importer import HoyoParser
 
 from .choices import GachaTypes, ItemTypes
-from .constants import ELEMENT_NAMES, WEAPON_NAMES
+from .constants import ELEMENT_NAMES, GACHA_TYPE_ALIASES, WEAPON_NAMES
 from .models import Item, Wish
 
 PAGE_SIZE = 20
@@ -264,7 +264,7 @@ class WishRecordWriter(AbstractPullWriter[WishRecord, Wish]):
     @override
     def build_instance(self, record: WishRecord) -> Wish:
         return Wish(
-            gacha_type=record.gacha_type,
+            gacha_type=GACHA_TYPE_ALIASES.get(record.gacha_type, record.gacha_type),
             item=self._get_item(record),
             id=record.id,
             uid=record.uid,

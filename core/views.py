@@ -1,14 +1,23 @@
+import logging
+from collections.abc import Iterable
+from typing import Any
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required  # ty: ignore[missing-module-member]
 from django.contrib.auth.forms import UserCreationForm
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext_lazy as _
 
+from .exceptions import PullImportError
 from .forms import SettingForm
-from .games import all_games, hidden_game_keys
+from .games import GameConfig, all_games, hidden_game_keys
+from .importer import ImportJob, ImportMessage
 from .models import GameSettings
+
+logger = logging.getLogger(__name__)
 
 
 # Create your views here.
@@ -78,3 +87,64 @@ def settings_view(request):
         )
 
     return render(request, "core/settings.html", {"form": form})
+
+
+def _add_messages(request, import_messages: Iterable[ImportMessage]) -> None:
+    for m in import_messages:
+        messages.add_message(request, m.level, m.text)
+
+
+def run_imports(request, game: GameConfig, jobs: Iterable[ImportJob]) -> bool:
+    """
+    Runs every job on its own, a failing job does not stop the others.
+    Runs the post processing of the game if at least one job succeeded
+
+    Args:
+        game(GameConfig): game the jobs belong to
+        jobs(Iterable[ImportJob]): jobs to be run
+
+    Returns:
+        success(bool): True if at least one job succeeded
+    """
+    succeeded = False
+    for job in jobs:
+        try:
+            result = job.run()
+        except PullImportError as e:
+            logger.warning("%s import failed: %r", game.slug, e)
+            messages.error(request, e.user_message)
+            continue
+        succeeded = True
+        _add_messages(request, job.writer.result_messages(result))
+
+    if succeeded:
+        _add_messages(request, game.after_import())
+    return succeeded
+
+
+def api_import_view(
+    request,
+    game: GameConfig,
+    template_name: str = "core/import.html",
+    extra_context: dict[str, Any] | None = None,
+):
+    """
+    Api import for any game providing api_form_class and api_imports
+
+    Args:
+        game(GameConfig): game to import
+        template_name(str): template extending core/import.html
+        extra_context(dict): additional context, e.g. forms for further tabs
+    """
+    if game.api_form_class is None:
+        raise Http404
+
+    if request.method == "POST":
+        form = game.api_form_class(request.POST)
+        if form.is_valid() and run_imports(request, game, game.api_imports(form.cleaned_data)):
+            return redirect(game.url_name)
+    else:
+        form = game.api_form_class()
+
+    context = {"api_form": form, "active_tab": "api", **(extra_context or {})}
+    return render(request, template_name, context)

@@ -6,7 +6,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, override
 
 import requests
+from django.contrib import messages
+from django.core.cache import cache
 from django.utils.text import slugify
+from django.utils.translation import gettext
 
 from core.exceptions import ItemCatalogError, ItemCatalogItemDoesNotExistError
 from core.importer import (
@@ -15,6 +18,8 @@ from core.importer import (
     AbstractPullWriter,
     Cache,
     Cursor,
+    ImportMessage,
+    ImportResult,
     Stream,
 )
 from hoyo.exceptions import GachaTypeError
@@ -45,6 +50,7 @@ pet_logger = logging.getLogger(f"{__name__}.pets")
 logger = logging.getLogger(__name__)
 
 PET_PAGE_SIZE = 5
+CATALOG_CACHE_KEY = "hsr_item_catalog"
 FRIBBELS_ITEM_URL = "https://raw.githubusercontent.com/fribbels/hsr-optimizer/refs/heads/main/src/data/game_data.json"
 PRYDWEN_GUIDE = "https://www.prydwen.gg/star-rail/characters/{slug}"
 PRYDWEN_SPECIAL_NAMES = {
@@ -259,6 +265,17 @@ class ItemCatalog:
             ]
         )
         return ret
+
+
+def cached_catalog() -> ItemCatalog:
+    """
+    Returns the item catalog, cached for an hour
+
+    Raises:
+        ItemCatalogError: if the catalog can not be loaded
+    """
+    catalog = cache.get_or_set(CATALOG_CACHE_KEY, ItemCatalog.load, 3600)
+    return catalog if catalog is not None else ItemCatalog.load()
 
 
 class WarpRecord(AbstractPullRecord):
@@ -745,6 +762,21 @@ class PetWriter(AbstractPullWriter[PetRecord, PetPull]):
     @override
     def new_item_count(self) -> int:
         return self.variants.created
+
+    @override
+    def result_messages(self, result: ImportResult) -> list[ImportMessage]:
+        if not result.created:
+            return []
+        return [
+            ImportMessage(
+                messages.SUCCESS,
+                gettext("Created pets: %(new_items)d") % {"new_items": result.new_items},
+            ),
+            ImportMessage(
+                messages.SUCCESS,
+                gettext("Imported pet pulls: %(created)d") % {"created": result.created},
+            ),
+        ]
 
     @override
     def unknown_key(self, record: PetRecord) -> str:

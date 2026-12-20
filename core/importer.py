@@ -2,8 +2,11 @@ import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import Any
 
+from django.contrib import messages
 from django.db import models, transaction
+from django.utils.translation import gettext
 
 from core.exceptions import CursorError, ItemCatalogError
 
@@ -147,6 +150,32 @@ class AbstractPullWriter[R: AbstractPullRecord, M: models.Model](ABC):
             unknown_items=unknown_items,
         )
 
+    def result_messages(self, result: ImportResult) -> list[ImportMessage]:
+        """
+        Messages describing the result of write() for the user.
+        Override to describe other things than pulls (e.g. pets)
+
+        Args:
+            result(ImportResult): result returned by write()
+        """
+        msgs = []
+        if result.created:
+            msgs.append(
+                ImportMessage(
+                    messages.SUCCESS,
+                    gettext("Imported pulls: %(created)d, New items: %(items)d")
+                    % {"created": result.created, "items": result.new_items},
+                )
+            )
+        if result.unknown_items:
+            msgs.append(
+                ImportMessage(
+                    messages.WARNING,
+                    gettext("Unknown items: %(count)d") % {"count": len(result.unknown_items)},
+                )
+            )
+        return msgs
+
     @abstractmethod
     def build_instance(self, record: R) -> M:
         """
@@ -210,3 +239,40 @@ class ImportResult:
     skipped: int
     new_items: int
     unknown_items: set[str]
+
+
+@dataclass
+class ImportMessage:
+    """
+    Message for the user, independent from the request
+
+    Attributes:
+        level(int): message level (django.contrib.messages constants, e.g. messages.SUCCESS)
+        text(str): translated message
+    """
+
+    level: int
+    text: str
+
+
+@dataclass
+class ImportJob[R: AbstractPullRecord]:
+    """
+    A parser and the writer storing what the parser fetched
+
+    Attributes:
+        parser(AbstractParser): source of the records
+        writer(AbstractPullWriter): writes the records to the database
+    """
+
+    parser: AbstractParser[R]
+    writer: AbstractPullWriter[R, Any]
+
+    def run(self) -> ImportResult:
+        """
+        Fetches all records and writes them
+
+        Raises:
+            PullImportError: expected errors like invalid authkeys
+        """
+        return self.writer.write(self.parser.fetch())

@@ -1,4 +1,6 @@
-from core.exceptions import ItemCatalogError
+from django.utils.translation import gettext
+
+from core.exceptions import ItemCatalogError, PullImportError
 from hoyo.exceptions import ApiError
 
 
@@ -8,7 +10,7 @@ class ItemCatalogUnknownTypeError(ItemCatalogError):
     """
 
 
-class FileError(Exception):
+class FileError(PullImportError):
     """
     Error for unreadable files
     """
@@ -16,6 +18,10 @@ class FileError(Exception):
     def __init__(self, message: str, type: str = "legacy"):
         self.type = type
         super().__init__(message)
+
+    @property
+    def user_message(self) -> str:
+        return gettext("File could not be read")
 
 
 class LegacyFileError(FileError):
@@ -27,13 +33,17 @@ class LegacyFileError(FileError):
         super().__init__(message, "legacy")
 
 
-class UIDError(Exception):
+class UIDError(PullImportError):
     """
     Error if uid cant be pased
     """
 
     def __init__(self, message):
         super().__init__(message)
+
+    @property
+    def user_message(self) -> str:
+        return gettext("Unable to fetch UID")
 
 
 class LanguageError(ApiError):

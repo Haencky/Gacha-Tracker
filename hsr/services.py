@@ -3,13 +3,11 @@ from dataclasses import dataclass
 
 import requests
 from django.core.files.base import ContentFile
-from django.db import transaction
 from django.db.models import Q
 
-from core.choices import FiftyFifty
 from core.models import AbstractAttribute
 
-from .choices import GachaTypes, ItemTypes
+from .choices import ItemTypes
 from .constants import CELESTIAL_INVITES, FEATURED_TYPES
 from .models import Banner, DamageType, Item, Path, Warp
 
@@ -38,7 +36,6 @@ ATTRIBUTE_IMAGE_PATHS: dict[type[AbstractAttribute], str] = {
 
 image_logger = logging.getLogger(f"{__name__}.images")
 assign_items_logger = logging.getLogger(f"{__name__}.assign_items")
-pity_logger = logging.getLogger(f"{__name__}.pity")
 
 
 @dataclass
@@ -212,50 +209,3 @@ def assign_featured_items() -> ServiceCount:
     if s:
         assign_items_logger.info("Assigned %s items to banner", s)
     return ServiceCount(success=s, fail=failed)
-
-
-def recalculate_pity() -> None:
-    """
-    Recalculates pity and assignes 50/50 wins
-    """
-    updated = []
-    for g in GachaTypes:
-        pity = 0
-        featured_pity = 0
-        guaranteed = False
-        warps = Warp.objects.select_related("item", "banner__featured_item").filter(gacha_type=g)
-        has_50_50 = g in FEATURED_TYPES
-        for w in warps:
-            pity += 1
-            featured_pity += 1
-            w.pity = pity
-            w.fifty_fifty = ""
-            w.featured_pity = None
-            if w.is_highest_rank:
-                if has_50_50:
-                    if w.banner.featured_item is not None:
-                        lost = w.item.item_id != w.banner.featured_item.item_id
-                    else:
-                        lost = w.item.item_id in CELESTIAL_INVITES
-                    if not guaranteed:
-                        if lost:
-                            w.fifty_fifty = FiftyFifty.LOST
-                        else:
-                            w.fifty_fifty = FiftyFifty.WON
-                            w.featured_pity = featured_pity
-                            featured_pity = 0
-                    else:
-                        w.fifty_fifty = FiftyFifty.GUARANTEED
-                        w.featured_pity = featured_pity
-                        featured_pity = 0
-                    guaranteed = lost
-                else:
-                    w.featured_pity = pity
-                    featured_pity = 0
-                pity = 0
-
-            updated.append(w)
-
-    with transaction.atomic():
-        Warp.objects.bulk_update(updated, ["pity", "fifty_fifty", "featured_pity"], batch_size=500)
-    pity_logger.info("Recalculated pity")

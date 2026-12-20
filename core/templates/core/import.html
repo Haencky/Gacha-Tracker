@@ -1,0 +1,96 @@
+{% extends game.base_template %}
+{% load i18n %}
+{% block title %}
+    {% translate "Import" %} · {{ game.verbose_name }}
+{% endblock title %}
+{% block content %}
+    <div class="mx-auto max-w-2xl">
+        <h1 class="card-title text-2xl">{% translate "Import" %}</h1>
+        <div class="tabs tabs-border">
+            <input type="radio"
+                   name="import_tabs"
+                   class="tab"
+                   aria-label="{% translate "URL" %}"
+                   {% if active_tab == "api" %}checked{% endif %} />
+            <div class="tab-content border-base-300 bg-base-100 p-10">
+                <div class="card bg-base-100 shadow-sm">
+                    <div class="card-body gap-6">
+                        <div>
+                            <p class="opacity-70">{% translate "Import your pull history directly from the HoYoverse API." %}</p>
+                        </div>
+                        <ol class="list-decimal space-y-1 pl-5 text-sm">
+                            <li class="opacity-80">{% translate "Open the pull history in game." %}</li>
+                            {% if game.import_command %}
+                                <li>
+                                    {% translate "Run this command in PowerShell, it copies the URL to your Clipboard" %}
+                                    {# wrapper is the positioning context, mockup-code scrolls and would move/clip the button #}
+                                    <div class="relative mt-2">
+                                        <div class="mockup-code w-full pr-12 text-xs">
+                                            <pre data-prefix="PS>"><code class="select-all" id="import-command">{{ game.import_command }}</code></pre>
+                                        </div>
+                                        <div class="tooltip tooltip-left absolute top-2 right-2"
+                                             data-tip="{% translate "Copy" %}">
+                                            <button type="button"
+                                                    class="btn btn-ghost btn-xs btn-square"
+                                                    aria-label="{% translate "Copy command" %}"
+                                                    data-copy="#import-command"
+                                                    data-copied="{% translate "Copied!" %}"
+                                                    data-copy-manual="{% translate "Press Ctrl+C to copy" %}">
+                                                <svg xmlns="http://www.w3.org/2000/svg"
+                                                     viewBox="0 0 24 24"
+                                                     fill="none"
+                                                     stroke="currentColor"
+                                                     stroke-width="2"
+                                                     stroke-linecap="round"
+                                                     stroke-linejoin="round"
+                                                     class="size-4"
+                                                     aria-hidden="true">
+                                                    <rect x="9" y="9" width="13" height="13" rx="2" />
+                                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </li>
+                            {% endif %}
+                            <li class="opacity-80">{% translate "Paste it below and start the import." %}</li>
+                        </ol>
+                        <form method="post"
+                              action="{% url game.api_import_url_name %}"
+                              class="flex flex-col gap-4"
+                              hx-disabled-elt="find button[type='submit']">
+                            {% csrf_token %}
+                            {% for error in api_form.non_field_errors %}
+                                <div role="alert" class="alert alert-error alert-soft">{{ error }}</div>
+                            {% endfor %}
+                            <fieldset class="fieldset">
+                                <legend class="fieldset-legend">{% translate "Pull history URL" %}</legend>
+                                <textarea id="{{ api_form.url.id_for_label }}"
+                                          name="{{ api_form.url.html_name }}"
+                                          rows="4"
+                                          required
+                                          autocomplete="off"
+                                          spellcheck="false"
+                                          placeholder="https://…?authkey=…"
+                                          class="textarea w-full font-mono text-xs break-all {% if api_form.url.errors %}textarea-error{% endif %}">{{ api_form.url.value|default:"" }}</textarea>
+                                {% for error in api_form.url.errors %}
+                                    <p class="label text-error">{{ error }}</p>
+                                {% empty %}
+                                    <p class="label">
+                                        {% translate "The URL contains your authkey. It is only used for this import and is not stored." %}
+                                    </p>
+                                {% endfor %}
+                            </fieldset>
+                            <div class="card-actions items-center justify-end">
+                                <a href="{% url game.url_name %}" class="btn btn-ghost">{% translate "Cancel" %}</a>
+                                <button type="submit" class="btn btn-primary">{% translate "Start import" %}</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% block extra_tabs %}
+            {% endblock extra_tabs %}
+        </div>
+    </div>
+{% endblock content %}

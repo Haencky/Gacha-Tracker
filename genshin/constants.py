@@ -44,17 +44,19 @@ ELEMENT_NAMES = {
 HARD_PITYS: dict[str, int] = {
     GachaTypes.BEGINNER: 80,
     GachaTypes.CHARACTER_EVENT: 90,
-    GachaTypes.CHARACTER_EVENT_2: 90,
     GachaTypes.STANDARD: 90,
     GachaTypes.WEAPON_EVENT: 80,
     GachaTypes.CHRONICLED: 90,
 }
 
-FEATURED_TYPES = [GachaTypes.CHARACTER_EVENT, GachaTypes.CHARACTER_EVENT_2, GachaTypes.WEAPON_EVENT]
+FEATURED_TYPES = [GachaTypes.CHARACTER_EVENT, GachaTypes.WEAPON_EVENT]
+
+# gacha types stored as another type, they share pity and guarantee
+# 400: second character event banner, running at the same time as 301
+GACHA_TYPE_ALIASES: dict[str, str] = {"400": GachaTypes.CHARACTER_EVENT}
 
 ITEM_TYPES: dict[str, str] = {
     GachaTypes.CHARACTER_EVENT: ItemTypes.CHARACTER,
-    GachaTypes.CHARACTER_EVENT_2: ItemTypes.CHARACTER,
     GachaTypes.BEGINNER: ItemTypes.CHARACTER,
     GachaTypes.STANDARD: ItemTypes.CHARACTER,
     GachaTypes.WEAPON_EVENT: ItemTypes.WEAPON,

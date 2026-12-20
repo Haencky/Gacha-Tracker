@@ -10,107 +10,38 @@ from django.db.models.functions import Least
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
-from django.utils.translation import ngettext
 from django.views import generic
 
 from core.choices import FiftyFifty
 from core.context import index_context
 from core.exceptions import ItemCatalogItemDoesNotExistError
 from core.games import get_game
-from core.importer import ImportResult
-from hoyo.exceptions import (
-    ApiError,
-    AuthkeyError,
-    AuthkeyTimeoutError,
-    RateLimitError,
-)
-from hsr.exceptions import FileError, UIDError
+from core.importer import ImportJob
+from core.services.pity import recalculate_pity
+from core.views import api_import_view, run_imports
+from hoyo.forms import ImportUrlForm
 
 from .choices import GachaTypes, ItemTypes
 from .constants import CELESTIAL_INVITES, FEATURED_TYPES, ITEM_TYPES
-from .forms import AddItemForm, BannerEditForm, ImportFileForm, ImportUrlForm
-from .importer import (
-    HsrWarpParser,
-    ItemCatalog,
-    LegacyParser,
-    PetParser,
-    PetWriter,
-    WarpWriter,
-)
+from .forms import AddItemForm, BannerEditForm, ImportFileForm
+from .importer import ItemCatalog, LegacyParser, WarpWriter, cached_catalog
 from .models import Banner, Item, Path, PetType, PetVariant, Warp
-from .services import assign_featured_items, download_missing_images, recalculate_pity
+from .services import download_missing_images
 
 logger = logging.getLogger(__name__)
 
 
-def _finish_import(request, result: ImportResult):
-    if result.created > 0:
-        messages.success(
-            request,
-            _("Imported pulls: %(created)d, New items: %(items)d")
-            % {"created": result.created, "items": result.new_items},
-        )
-    if result.unknown_items:
-        messages.warning(request, _("Unknown items: %(count)d") % {"count": result.unknown_items})
-    assignment = assign_featured_items()
-    recalculate_pity()
-    if assignment.success:
-        messages.success(
-            request,
-            ngettext(
-                "Successfully assigned %(items)d item",
-                "Successfully assigned %(items)d items",
-                assignment.success,
-            )
-            % {"items": assignment.success},
-        )
-    if assignment.fail:
-        messages.warning(
-            request,
-            ngettext(
-                "Failed to assign %(items)d item",
-                "Failed to assign %(items)d items",
-                assignment.fail,
-            )
-            % {"items": assignment.fail},
-        )
-    download = download_missing_images(
-        catalog=cache.get_or_set("hsr_item_catalog", ItemCatalog.load, 3600)
-    )
-    failed = 0
-    failed += download.dtype.fail
-    failed += download.path.fail
-    failed += download.item_portraits.fail
-    failed += download.item_icons.fail
-
-    if failed > 0:
-        messages.warning(
-            request,
-            ngettext(
-                "Failed to download %(count)d image. See logs for details.",
-                "Failed to download %(count)d images. See logs for details.",
-                failed,
-            )
-            % {"count": failed},
-        )
-
-
-def _render_import(
-    request,
-    url_form: ImportUrlForm | None = None,
-    file_form: ImportFileForm | None = None,
-    active_tab: str = "api",
-):
+def _render_import(request, file_form: ImportFileForm | None = None):
     """
-    Support function for rendering the import forms
+    Renders the import page with the file tab active
     """
     return render(
         request,
         "hsr/import.html",
         {
-            "url_form": url_form or ImportUrlForm(),
+            "api_form": ImportUrlForm(),
             "file_form": file_form or ImportFileForm(),
-            "active_tab": active_tab,
+            "active_tab": "file",
         },
     )
 
@@ -120,100 +51,38 @@ def index(request):
 
 
 def import_api_view(request):
-
-    if request.method == "POST":
-        form = ImportUrlForm(request.POST)
-        if form.is_valid():
-            authkey, lang = form.cleaned_data["url"]
-            parser = HsrWarpParser(authkey=authkey, lang=lang)
-            pet_parser = PetParser(authkey=authkey, lang=lang)
-            try:
-                catalog = cache.get_or_set("hsr_item_catalog", ItemCatalog.load, 3600)
-                if catalog is None:
-                    catalog = ItemCatalog.load()
-                writer = WarpWriter(catalog)
-                result = writer.write(parser.fetch())
-            except RateLimitError:
-                messages.error(request, _("Visited too frequently"))
-                logger.warning("Visited too frequently")
-            except AuthkeyTimeoutError:
-                messages.warning(request, _("Authkey is too old"))
-            except AuthkeyError:
-                messages.warning(request, _("Invalid authkey"))
-            except ApiError as e:
-                messages.error(request, f"{e.retcode} ({str(e)})")
-                logger.exception("API error %s:%s", e.retcode, e)
-            else:
-                _finish_import(request, result)
-
-            try:
-                pet_writer = PetWriter()
-                pet_result = pet_writer.write(pet_parser.fetch())
-            except RateLimitError:
-                messages.error(request, _("Visited too frequently"))
-                logger.warning(_("Visited too frequently"))
-            except AuthkeyTimeoutError:
-                messages.error(request, _("Authkey is too old"))
-                logger.warning("Provided authkey is too old")
-            except AuthkeyError:
-                messages.error(request, _("Invalid authkey"))
-                logger.warning("Provided authkey is invalid")
-            except ApiError as e:
-                messages.error(request, _("Failed to connect to the API"))
-                logger.exception("Failed to connect to the API %s:%s", e.retcode, str(e))
-            except UIDError:
-                messages.error(request, _("Unable to fetch UID"))
-                logger.exception("Unable to get UID from pull history")
-            else:
-                if pet_result.created > 0:
-                    messages.success(
-                        request,
-                        _("Created pets: %(new_items)d") % {"new_items": pet_result.new_items},
-                    )
-                    messages.success(
-                        request,
-                        _("Imported pet pulls: %(created)d") % {"created": pet_result.created},
-                    )
-                return redirect("hsr:index")
-            return _render_import(request, url_form=form, active_tab="api")
-        else:
-            return _render_import(request, url_form=form, active_tab="api")
-
-    else:
-        form = ImportUrlForm()
-        return _render_import(request, url_form=form, active_tab="api")
+    return api_import_view(
+        request,
+        get_game("hsr"),
+        template_name="hsr/import.html",
+        extra_context={"file_form": ImportFileForm()},
+    )
 
 
 def import_file(request):
     """
-    Takes file (UIGF, legacy db)
+    Takes file (legacy db)
     """
-    if request.method == "POST":
-        form = ImportFileForm(request.POST, request.FILES)
-        if form.is_valid():
-            file = form.cleaned_data["file"]
-            with NamedTemporaryFile(suffix=".sqlite3", delete=False) as tmp:
-                for chunk in file.chunks():
-                    tmp.write(chunk)
-            try:
-                item_catalog = cache.get_or_set("hsr_item_catalog", ItemCatalog.load, 3600)
-                if item_catalog is None:
-                    item_catalog = ItemCatalog.load()
-                result = WarpWriter(item_catalog).write(LegacyParser(tmp.name).fetch())
-            except FileError:
-                messages.error(request, _("File could not be read"))
-            else:
-                _finish_import(request, result)
-                return redirect("hsr:index")
-            finally:
-                os.remove(tmp.name)
-            return _render_import(request, file_form=form, active_tab="file")
+    if request.method != "POST":
+        return _render_import(request)
 
-        else:
-            return _render_import(request, file_form=form, active_tab="file")
-    else:
-        form = ImportFileForm()
-        return _render_import(request, file_form=form, active_tab="file")
+    form = ImportFileForm(request.POST, request.FILES)
+    if not form.is_valid():
+        return _render_import(request, file_form=form)
+
+    file = form.cleaned_data["file"]
+    with NamedTemporaryFile(suffix=".sqlite3", delete=False) as tmp:
+        for chunk in file.chunks():
+            tmp.write(chunk)
+    try:
+        job = ImportJob(LegacyParser(tmp.name), WarpWriter(cached_catalog()))
+        succeeded = run_imports(request, get_game("hsr"), [job])
+    finally:
+        os.remove(tmp.name)
+
+    if succeeded:
+        return redirect("hsr:index")
+    return _render_import(request, file_form=form)
 
 
 def search_item(request):
@@ -474,7 +343,7 @@ class EditBanner(generic.edit.UpdateView):
 
     def form_valid(self, form):
         self.object = form.save()
-        recalculate_pity()
+        recalculate_pity(get_game("hsr"))
         response = HttpResponse()
         response["HX-Refresh"] = "true"
         return response

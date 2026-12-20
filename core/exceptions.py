@@ -1,3 +1,6 @@
+from django.utils.translation import gettext
+
+
 class CursorError(Exception):
     """
     Cursor error during pagination
@@ -30,3 +33,14 @@ class NoSuchGameError(Exception):
     def __init__(self, msg: str, slug: str):
         super().__init__(msg)
         self.slug = slug
+
+
+class PullImportError(Exception):
+    """
+    Base class for expected errors during an import (invalid authkey, unreadable file, ...)
+    Subclasses define a message that can be shown to the user
+    """
+
+    @property
+    def user_message(self) -> str:
+        return gettext("Import failed")

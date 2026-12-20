@@ -2,6 +2,7 @@ from django.shortcuts import render
 
 from core.context import index_context
 from core.games import get_game
+from core.views import api_import_view
 
 
 # Create your views here.
@@ -11,5 +12,5 @@ def index(request):
     )
 
 
-def import_view(request):
-    return render(request, "hsr/import.html", {})
+def import_api_view(request):
+    return api_import_view(request, get_game("genshin"))

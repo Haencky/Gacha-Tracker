@@ -204,9 +204,17 @@ class Warp(AbstractPityPull):
         choices=GachaTypes.choices,
     )
 
+    pity_related = ("item", "banner")
+
     @property
     def is_highest_rank(self):
         return self.item.rarity == 5
+
+    @property
+    def loses_fifty_fifty(self) -> bool:
+        if self.banner.featured_item_id is not None:
+            return self.item_id != self.banner.featured_item_id
+        return self.item.is_standard
 
     class Meta(AbstractPityPull.Meta):
         verbose_name = _("Warp")

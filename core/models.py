@@ -100,6 +100,13 @@ class AbstractItem(models.Model):
         raise NotImplementedError
 
     @property
+    def is_standard(self) -> bool:
+        """
+        Returns true if the item is part of the standard pool (loses a 50/50)
+        """
+        raise NotImplementedError
+
+    @property
     @abstractmethod
     def attributes(self) -> list[AbstractAttribute]:
         """
@@ -225,12 +232,23 @@ class AbstractPityPull(AbstractPull):
         blank=True,
     )
 
+    # relations required by loses_fifty_fifty, loaded with select_related while recalculating pity
+    pity_related: tuple[str, ...] = ("item",)
+
     class Meta(AbstractPull.Meta):
         abstract = True
 
     @property
     def is_lost(self):
         return self.fifty_fifty == FiftyFifty.LOST
+
+    @property
+    def loses_fifty_fifty(self) -> bool:
+        """
+        Decides if this highest rank pull lost the 50/50, used to calculate fifty_fifty.
+        Override if the game knows the featured item (e.g. by banner)
+        """
+        return self.item.is_standard
 
 
 class AbstractAttribute(models.Model):

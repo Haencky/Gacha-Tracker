@@ -201,5 +201,6 @@ LOGGING = {
     "loggers": {
         "hsr": {"level": LOG_LEVEL},
         "core": {"level": LOG_LEVEL},
+        "genshin": {"level": LOG_LEVEL},
     },
 }

@@ -12,3 +12,4 @@ staticfiles/
 static/css/app.css
 *.mo
 **/__pycache__/
+scripts/

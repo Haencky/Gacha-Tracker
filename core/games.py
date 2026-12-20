@@ -1,8 +1,9 @@
-from collections.abc import Collection
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
 from django import forms
 from django.apps import AppConfig, apps
+from django.core.exceptions import ImproperlyConfigured
 from django.db.models import TextChoices
 from django.templatetags.static import static
 
@@ -58,24 +59,53 @@ def visible_games():
     return [g for g in all_games() if g.game_key not in hidden]
 
 
+@dataclass(frozen=True)
+class PullItem:
+    name: str
+    icon: str
+
+    @property
+    def icon_url(self) -> str:
+        return static(self.icon)
+
+
+@dataclass(frozen=True)
+class GachaTypeInfo:
+    """
+    Everything a game knows about one of its gacha types
+
+    Attributes:
+        hard_pity(int): pulls until a 5 star is guaranteed
+        item_type(str): item type pulled on this gacha type (used for placeholders)
+        pull_item(PullItem): ticket spent for one pull
+        featured(bool): the gacha type has a 50/50
+    """
+
+    hard_pity: int
+    item_type: str
+    pull_item: PullItem
+    featured: bool = False
+
+
 class GameConfig(AppConfig):
     game_key: str
     verbose_name: str
     slug: str
     pull_model_name: str
     gacha_types: type[TextChoices]
-    hard_pitys: dict[str, int]
-    featured_types: Collection[str]
+    # one entry per gacha type, keys are the values of gacha_types
+    gacha_types_info: dict[str, GachaTypeInfo]
     currency_per_pull: int
     price_per_pull: float
     currency_icon: str
     currency_name: str
+    # default pull icon, for pages that show pulls of several gacha types
     pull_icon: str
-    item_types: dict[str, str]
     # form for the api import, cleaned_data is passed to api_imports. None: no api import
     api_form_class: type[forms.Form] | None = None
     # shell command copying the import url, shown on the import page
     import_command: str = ""
+    item_filter_fields: list[str]
 
     @property
     def url_name(self) -> str:
@@ -102,8 +132,31 @@ class GameConfig(AppConfig):
         return static(self.currency_icon)
 
     @property
+    def hard_pitys(self) -> dict[str, int]:
+        return {t: info.hard_pity for t, info in self.gacha_types_info.items()}
+
+    @property
+    def item_types(self) -> dict[str, str]:
+        return {t: info.item_type for t, info in self.gacha_types_info.items()}
+
+    @property
+    def featured_types(self) -> set[str]:
+        return {t for t, info in self.gacha_types_info.items() if info.featured}
+
+    @property
     def api_import_url_name(self) -> str:
         return f"{self.slug}:import-api"
+
+    def ready(self) -> None:
+        super().ready()
+        expected = set(self.gacha_types.values)
+        configured = set(self.gacha_types_info)
+        if expected != configured:
+            raise ImproperlyConfigured(
+                f"{self.name}: gacha_types_info does not match gacha_types "
+                f"(missing: {sorted(expected - configured)}, "
+                f"unknown: {sorted(configured - expected)})"
+            )
 
     def api_imports(self, data: dict[str, Any]) -> list[ImportJob]:
         """

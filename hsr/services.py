@@ -5,10 +5,11 @@ import requests
 from django.core.files.base import ContentFile
 from django.db.models import Q
 
+from core.games import get_game
 from core.models import AbstractAttribute
 
 from .choices import ItemTypes
-from .constants import CELESTIAL_INVITES, FEATURED_TYPES
+from .constants import CELESTIAL_INVITES
 from .models import Banner, DamageType, Item, Path, Warp
 
 IMAGE_URL = (
@@ -186,7 +187,9 @@ def assign_featured_items() -> ServiceCount:
     Returns:
         result(ServiceCount): counts of successes and failures
     """
-    missing = Banner.objects.filter(featured_item__isnull=True, gacha_type__in=FEATURED_TYPES)
+    missing = Banner.objects.filter(
+        featured_item__isnull=True, gacha_type__in=get_game("hsr").featured_types
+    )
     failed = 0
     for b in missing:
         warps = b.pulls

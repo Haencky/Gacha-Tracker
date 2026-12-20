@@ -10,14 +10,15 @@ def index_context(game: GameConfig) -> list[dict[str, Any]]:
     """
     types = []
     for t in game.gacha_types:
+        info = game.gacha_types_info[t]
         stat = get_stats(
             game.pull_model.objects.filter(gacha_type=t).select_related("item").order_by("id"),
-            t in game.featured_types,
+            info.featured,
         )
         types.append(
             {
                 "label": t.label,
-                "max_pity": game.hard_pitys[t],
+                "max_pity": info.hard_pity,
                 "count": stat.count,
                 "guaranteed": stat.guaranteed,
                 "last_win": stat.last_win,
@@ -30,11 +31,19 @@ def index_context(game: GameConfig) -> list[dict[str, Any]]:
                 "expected_pity": round(stat.expected_pity, 2) if stat.expected_pity else None,
                 "currency": stat.count * game.currency_per_pull,
                 "euro": round(stat.count * game.price_per_pull, 2),
-                "item_type": game.item_types[t],
+                "item_type": info.item_type,
+                "pull_item": info.pull_item,
                 "image_url": stat.last_win.portrait_url
                 if stat.last_win
-                else game.item_model.placeholder_url_for(game.item_types[t]),
+                else game.item_model.placeholder_url_for(info.item_type),
             }
         )
 
     return types
+
+
+def item_overview_context(game: GameConfig) -> dict[str, Any]:
+    """
+    Generates the context for item views
+    """
+    return {}

@@ -22,7 +22,7 @@ from core.views import api_import_view, run_imports
 from hoyo.forms import ImportUrlForm
 
 from .choices import GachaTypes, ItemTypes
-from .constants import CELESTIAL_INVITES, FEATURED_TYPES, ITEM_TYPES
+from .constants import CELESTIAL_INVITES
 from .forms import AddItemForm, BannerEditForm, ImportFileForm
 from .importer import ItemCatalog, LegacyParser, WarpWriter, cached_catalog
 from .models import Banner, Item, Path, PetType, PetVariant, Warp
@@ -171,10 +171,12 @@ def overview_banner(request, gacha_type: str):
     """
     Overview about all pulled banner
     """
+    game = get_game("hsr")
     available = set(Warp.objects.order_by().values_list("gacha_type", flat=True).distinct())
-    tabs = [t for t in GachaTypes if t in available and t in FEATURED_TYPES]
+    tabs = [t for t in GachaTypes if t in available and t in game.featured_types]
     if gacha_type not in GachaTypes.values:
         raise Http404
+    item_type = game.gacha_types_info[gacha_type].item_type
     banner = (
         Banner.objects.select_related("featured_item")
         .filter(gacha_type=gacha_type)
@@ -192,8 +194,8 @@ def overview_banner(request, gacha_type: str):
         {
             "banner": banner,
             "tabs": tabs,
-            "item_type": ITEM_TYPES.get(gacha_type),
-            "placeholder_url": Item.placeholder_url_for(ITEM_TYPES[gacha_type]),
+            "item_type": item_type,
+            "placeholder_url": Item.placeholder_url_for(item_type),
             "gacha_type": gacha_type,
         },
     )
@@ -251,6 +253,7 @@ def detail_banner(request, banner_id):
         .annotate(obtained=Count("pulls"))
         .order_by("-rarity", "-obtained", "name")
     )
+    info = get_game("hsr").gacha_types_info[banner.gacha_type]
     three = banner.pull_count - banner.five - banner.four  # ty: ignore[missing-attribute]
     total = banner.pull_count or 1  # ty: ignore[missing-attribute]
 
@@ -259,9 +262,9 @@ def detail_banner(request, banner_id):
         "hsr/banner_detail.html",
         {
             "banner": banner,
-            "item_type": ITEM_TYPES.get(banner.gacha_type),
-            "placeholder_url": Item.placeholder_url_for(ITEM_TYPES[banner.gacha_type]),
-            "has_50_50": banner.gacha_type in FEATURED_TYPES,
+            "item_type": info.item_type,
+            "placeholder_url": Item.placeholder_url_for(info.item_type),
+            "has_50_50": info.featured,
             "pulls": warps,
             "items": items,
             "five_pities": [w.pity for w in reversed(warps) if w.item.rarity == 5],
@@ -351,7 +354,9 @@ class EditBanner(generic.edit.UpdateView):
     def get_form(self, form_class=None):
         form = super().get_form(form_class=form_class)
         form.fields["featured_item"].queryset = (  # ty: ignore[missing-attribute]
-            Item.objects.filter(rarity=5, item_type=ITEM_TYPES[self.object.gacha_type])
+            Item.objects.filter(
+                rarity=5, item_type=get_game("hsr").item_types[self.object.gacha_type]
+            )
             .exclude(item_id__in=CELESTIAL_INVITES)
             .order_by("name")
         )

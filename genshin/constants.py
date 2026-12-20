@@ -1,3 +1,5 @@
+from core.games import GachaTypeInfo, PullItem
+
 from .choices import GachaTypes, ItemTypes
 
 STANDARD_ITEMS = frozenset(
@@ -41,29 +43,22 @@ ELEMENT_NAMES = {
     "Ice": "Cryo",
 }
 
-HARD_PITYS: dict[str, int] = {
-    GachaTypes.BEGINNER: 80,
-    GachaTypes.CHARACTER_EVENT: 90,
-    GachaTypes.STANDARD: 90,
-    GachaTypes.WEAPON_EVENT: 80,
-    GachaTypes.CHRONICLED: 90,
-}
-
-FEATURED_TYPES = [GachaTypes.CHARACTER_EVENT, GachaTypes.WEAPON_EVENT]
-
 # gacha types stored as another type, they share pity and guarantee
 # 400: second character event banner, running at the same time as 301
 GACHA_TYPE_ALIASES: dict[str, str] = {"400": GachaTypes.CHARACTER_EVENT}
-
-ITEM_TYPES: dict[str, str] = {
-    GachaTypes.CHARACTER_EVENT: ItemTypes.CHARACTER,
-    GachaTypes.BEGINNER: ItemTypes.CHARACTER,
-    GachaTypes.STANDARD: ItemTypes.CHARACTER,
-    GachaTypes.WEAPON_EVENT: ItemTypes.WEAPON,
-    GachaTypes.CHRONICLED: ItemTypes.CHARACTER,
-}
 
 IMAGE_URL = "https://cdn.prydwen.gg/images/genshin-impact/{item_type}/{name}{img_type}.webp"
 # item type in {"weapons", "characters"}
 # name = weapon_id or character_name
 # img type (only available for characters) in {"_card", "_icon"} with leading "_"
+
+ACQUAINT_FATE = PullItem("Acquaint Fate", icon="genshin/Item_Acquaint_Fate.webp")
+INTERTWINED_FATE = PullItem("Intertwined Fate", "genshin/Item_Intertwined_Fate.webp")
+
+GACHA_TYPES: dict[str, GachaTypeInfo] = {
+    GachaTypes.BEGINNER: GachaTypeInfo(80, ItemTypes.CHARACTER, ACQUAINT_FATE, False),
+    GachaTypes.CHARACTER_EVENT: GachaTypeInfo(90, ItemTypes.CHARACTER, INTERTWINED_FATE, True),
+    GachaTypes.STANDARD: GachaTypeInfo(90, ItemTypes.CHARACTER, ACQUAINT_FATE, False),
+    GachaTypes.WEAPON_EVENT: GachaTypeInfo(80, ItemTypes.WEAPON, INTERTWINED_FATE, True),
+    GachaTypes.CHRONICLED: GachaTypeInfo(90, ItemTypes.CHARACTER, INTERTWINED_FATE, True),
+}

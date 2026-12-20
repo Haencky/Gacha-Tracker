@@ -8,7 +8,7 @@ from core.games import GameConfig
 from core.importer import ImportJob, ImportMessage
 from hoyo.forms import ImportUrlForm
 from hsr.choices import GachaTypes
-from hsr.constants import FEATURED_TYPES, HARD_PITYS, ITEM_TYPES
+from hsr.constants import GACHA_TYPES
 
 IMPORT_COMMAND = (
     "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol "
@@ -26,14 +26,12 @@ class HsrConfig(GameConfig):
     slug = "hsr"
     pull_model_name = "Warp"
     gacha_types = GachaTypes
-    hard_pitys = HARD_PITYS
-    featured_types = FEATURED_TYPES
+    gacha_types_info = GACHA_TYPES
     currency_per_pull = 160
     price_per_pull = 2.64
     currency_icon = "hsr/jade.png"
     currency_name = _("Jade")
     pull_icon = "hsr/102.png"
-    item_types = ITEM_TYPES
     api_form_class = ImportUrlForm
     import_command = IMPORT_COMMAND
 

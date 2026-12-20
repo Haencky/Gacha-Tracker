@@ -1,3 +1,5 @@
+from core.games import GachaTypeInfo, PullItem
+
 from .choices import GachaTypes, ItemTypes
 
 CELESTIAL_INVITES = [
@@ -23,27 +25,16 @@ CELESTIAL_INVITES = [
     "23013",  # Time Waits for No One
 ]
 
-HARD_PITYS: dict[str, int] = {
-    GachaTypes.STELLAR: 90,
-    GachaTypes.DEPARTURE: 80,
-    GachaTypes.CHARACTER_EVENT: 90,
-    GachaTypes.LIGHT_CONE_EVENT: 80,
-    GachaTypes.CHARACTER_COLLABORATION: 90,
-    GachaTypes.LIGHT_CONE_COLLABORATION: 80,
-}
+SPECIAL_PASS = PullItem("Star Rail Special Pass", "hsr/102.png")
+STANDARD_PASS = PullItem("Star Rail Pass", "hsr/Item_Star_Rail_Pass.webp")
 
-FEATURED_TYPES = [
-    GachaTypes.CHARACTER_EVENT,
-    GachaTypes.CHARACTER_COLLABORATION,
-    GachaTypes.LIGHT_CONE_EVENT,
-    GachaTypes.LIGHT_CONE_COLLABORATION,
-]
-
-ITEM_TYPES: dict[str, str] = {
-    GachaTypes.STELLAR: ItemTypes.CHARACTER,
-    GachaTypes.DEPARTURE: ItemTypes.CHARACTER,
-    GachaTypes.CHARACTER_EVENT: ItemTypes.CHARACTER,
-    GachaTypes.CHARACTER_COLLABORATION: ItemTypes.CHARACTER,
-    GachaTypes.LIGHT_CONE_EVENT: ItemTypes.LIGHT_CONE,
-    GachaTypes.LIGHT_CONE_COLLABORATION: ItemTypes.LIGHT_CONE,
+GACHA_TYPES: dict[str, GachaTypeInfo] = {
+    GachaTypes.STELLAR: GachaTypeInfo(90, ItemTypes.CHARACTER, STANDARD_PASS, False),
+    GachaTypes.DEPARTURE: GachaTypeInfo(80, ItemTypes.CHARACTER, STANDARD_PASS, False),
+    GachaTypes.CHARACTER_EVENT: GachaTypeInfo(90, ItemTypes.CHARACTER, SPECIAL_PASS, True),
+    GachaTypes.LIGHT_CONE_EVENT: GachaTypeInfo(80, ItemTypes.LIGHT_CONE, SPECIAL_PASS, True),
+    GachaTypes.CHARACTER_COLLABORATION: GachaTypeInfo(90, ItemTypes.CHARACTER, SPECIAL_PASS, True),
+    GachaTypes.LIGHT_CONE_COLLABORATION: GachaTypeInfo(
+        80, ItemTypes.LIGHT_CONE, SPECIAL_PASS, True
+    ),
 }

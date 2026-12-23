@@ -27,6 +27,7 @@ class GenshinConfig(GameConfig):
     import_command = (
         "irm https://raw.githubusercontent.com/Haencky/Gacha-Tracker/main/scripts/genshin.ps1 | iex"
     )
+    item_filter_fields = ["weapon_type"]
 
     def api_imports(self, data: dict[str, Any]) -> list[ImportJob]:
         from .importer import GenshinApiParser, WishRecordWriter

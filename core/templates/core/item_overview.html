@@ -1,0 +1,45 @@
+{% extends game.base_template %}
+{% load static %}
+{% load i18n %}
+{% block content %}
+    <div class="group  relative rounded-box bg-base-100 p-4 shadow-sm">
+        <a href='{{ request.path }}'
+           class="btn btn-ghost btn-xs absolute top-3 right-3 hidden group-has-checked:inline-flex">{% translate "Reset" %}</a>
+        <form class="flex flex-col gap-4"
+              hx-get="{{ request.path }}"
+              hx-trigger="change"
+              hx-select="#item-grid"
+              hx-target="#item-grid"
+              hx-swap="outerHTML"
+              hx-push-url="true">
+            {% for group in filter_groups %}
+                <fieldset class="flex items-baseline gap-4">
+                    <legend class="float-left w-20 shrink-0 text-sm opacity-60">{{ group.label }}</legend>
+                    <div class="flex flex-wrap gap-2">
+                        {% for option in group.options %}
+                            <label>
+                                <input
+                                        type="checkbox"
+                                        name="{{ group.name }}"
+                                        value="{{ option.value }}"
+                                        class="peer sr-only"
+                                        {% if option.selected %} checked {% endif %}
+                                />
+                                {% include "core/partials/components.html#badge" with value=option.label icon_url=option.icon_url variant="badge-ghost" extra_class="cursor-pointer peer-checked:bg-primary peer-checked:border-primary peer-checked:text-primary-content peer-focus-visible:ring-2" only %}
+                            </label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+            {% endfor %}
+        </form>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 mt-6"
+         id="item-grid">
+        {% for item in items %}
+            {% include "core/partials/item.html#item_card" with item=item %}
+        {% empty %}
+            <p class="col-span-full text-center opacity-60 py-8">{% translate "No items found for given filter" %}</p>
+        {% endfor %}
+
+    </div>
+{% endblock %}

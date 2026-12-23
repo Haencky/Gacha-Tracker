@@ -13,7 +13,7 @@ from django.utils.translation import gettext as _
 from django.views import generic
 
 from core.choices import FiftyFifty
-from core.context import index_context
+from core.context import index_context, item_overview_context
 from core.exceptions import ItemCatalogItemDoesNotExistError
 from core.games import get_game
 from core.importer import ImportJob
@@ -151,6 +151,10 @@ def overview_item(request):
         {"value": r, "icon_url": Item.rarity_icon_url_for(r)}
         for r in Item.objects.values_list("rarity", flat=True).distinct().order_by("-rarity")
     ]
+
+    return render(
+        request, "core/item_overview.html", item_overview_context(get_game("hsr"), request.GET)
+    )
 
     return render(
         request,

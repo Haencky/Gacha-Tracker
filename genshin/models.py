@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -71,9 +71,9 @@ class Item(AbstractItem):
     General Item
     """
 
-    PLACEHOLDER = {ItemTypes.CHARACTER: "genshin/barbara_card.webp", ItemTypes.WEAPON: "11301.webp"}
+    PLACEHOLDER = {ItemTypes.CHARACTER: "genshin/barbara_card.webp", ItemTypes.WEAPON: "genshin/11301.webp"}
     TYPE_ICONS = {
-        ItemTypes.CHARACTER: "genshin/Item_Character.webp",
+        ItemTypes.CHARACTER: "genshin/Icon_Character.webp",
         ItemTypes.WEAPON: "genshin/Icon_Inventory_Weapons.webp",
     }
     RARITY_RINGS = HOYO_RARITY_RINGS
@@ -120,6 +120,25 @@ class Item(AbstractItem):
     @property
     def is_standard(self):
         return self.item_id in STANDARD_ITEMS
+
+    @override
+    @property
+    def attributes(self):
+        attr: list[AbstractAttribute] = [self.weapon_type]
+        if self.element:
+            attr.append(self.element)
+        return attr
+
+    @override
+    @property
+    def overview_attributes(self):
+        return [self.weapon_type]
+
+
+    @override
+    @property
+    def overview_attributes(self) -> list:
+        return [WeaponType]
 
 
 class Wish(AbstractPityPull):

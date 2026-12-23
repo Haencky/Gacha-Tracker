@@ -1,7 +1,37 @@
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from django.db.models import BaseManager
+
+from django.db.models import Count
+from dataclasses import dataclass
 from typing import Any
 
+from django.core.exceptions import FieldDoesNotExist
+from django.http import QueryDict
+from django.utils.translation import gettext_lazy as _
+from django.db import models
+
+from core.exceptions import UnknownAttributeError
 from core.games import GameConfig
+from core.models import AbstractAttribute, AbstractItem
 from core.services.stats import get_stats
+
+
+@dataclass
+class FilterOption:
+    value: str
+    label: str
+    icon_url: str | None
+    selected: bool = False
+
+
+@dataclass
+class FilterGroup:
+    name: str
+    label: str
+    lookup: str
+    options: list[FilterOption]
 
 
 def index_context(game: GameConfig) -> list[dict[str, Any]]:
@@ -42,8 +72,78 @@ def index_context(game: GameConfig) -> list[dict[str, Any]]:
     return types
 
 
-def item_overview_context(game: GameConfig) -> dict[str, Any]:
+def _item_type_filter(game: GameConfig) -> list[FilterOption]:
+    """
+    Generates a list of filter options based on item types
+
+    Returns:
+        options(list[FilterOption]): a list of all item types as filter options
+    """
+    item_model = game.item_model
+    game_item_types: models.TextChoices = item_model._meta.get_field("item_type").choices
+    return [FilterOption(c[0], c[1], item_model.type_icon_url_for(c[0])) for c in game_item_types]  # ty: ignore[not-iterable]
+
+
+def _item_rarity_filter(game: GameConfig) -> list[FilterOption]:
+    """
+    Generates a list of filter options based on rarities recorded in the db
+
+    Returns:
+        options(list[FilterOption]): a list of rarity filter options
+    """
+    item_model = game.item_model
+    rarities = list(item_model.RARITY_RINGS.keys())
+    return [FilterOption(str(r), "", item_model.rarity_icon_url_for(r)) for r in rarities]
+
+
+def _item_attribute_filter(game: GameConfig, attribute: str) -> FilterGroup:
+    """
+    Generates a list of filter options based on defined item attributes
+
+    Returns:
+        group(FilterGroup): filter group based on defined item attribute
+    """
+    try:
+        attr: AbstractAttribute | None = game.item_model._meta.get_field(attribute).related_model
+    except FieldDoesNotExist as e:
+        raise UnknownAttributeError(f"'{attribute}' does not exist for '{game.item_model}'") from e
+
+    if attr is not None:
+        objs = attr.objects.order_by("name")
+
+        options = [FilterOption(str(o.pk), o.name, o.icon_url) for o in objs]
+        return FilterGroup(attribute, attr._meta.verbose_name_plural, attribute, options)
+    else:
+        raise UnknownAttributeError(
+            f"'{attribute}' does not exist for {game.item_model._meta.model_name}"
+        )
+
+
+def item_overview_context(
+    game: GameConfig, params: QueryDict
+) -> dict[str, list[FilterGroup] |BaseManager]:
     """
     Generates the context for item views
     """
-    return {}
+    type_filter = FilterGroup("type", _("Types"), "item_type", _item_type_filter(game))
+    rarity_filter = FilterGroup("rarity", _("Rarity"), "rarity", _item_rarity_filter(game))
+    attribute_filter: list[FilterGroup] = []
+    items = game.item_model.objects.annotate(count=Count("pulls")).order_by(
+        "-rarity", "-count", "name"
+    )
+    for attribute in game.item_filter_fields:
+        try:
+            attribute_filter.append(_item_attribute_filter(game, attribute))
+        except UnknownAttributeError:
+            continue
+
+    groups = [type_filter, rarity_filter, *attribute_filter]
+    for group in groups:
+        choices = params.getlist(group.name)
+        for option in group.options:
+            option.selected = option.value in choices
+        filtering = [o.value for o in group.options if o.selected]
+        if filtering:
+            items = items.filter(**{f"{group.lookup}__in": filtering})
+
+    return {"filter_groups": groups, "items": items}

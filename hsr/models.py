@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -119,10 +119,15 @@ class Item(AbstractItem):
 
     @property
     def attributes(self) -> list[AbstractAttribute]:
-        attr = [self.path]
+        attr: list[AbstractAttribute] = [self.path]
         if self.damage_type:
             attr.append(self.damage_type)
         return attr
+
+    @override
+    @property
+    def overview_attributes(self) -> list[AbstractAttribute |None]:
+        return [self.path]
 
     class Meta(AbstractItem.Meta):
         verbose_name = _("Item")

@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, override
 
 from django.contrib import messages
 from django.utils.translation import gettext_lazy as _
@@ -34,6 +34,13 @@ class HsrConfig(GameConfig):
     pull_icon = "hsr/102.png"
     api_form_class = ImportUrlForm
     import_command = IMPORT_COMMAND
+    item_filter_fields = ["path"]
+    import_template = "hsr/import.html"
+
+    @override
+    def import_context(self):
+        from hsr.forms import ImportFileForm
+        return {"file_form": ImportFileForm()}
 
     def api_imports(self, data: dict[str, Any]) -> list[ImportJob]:
         from .importer import HsrWarpParser, PetParser, PetWriter, WarpWriter, cached_catalog

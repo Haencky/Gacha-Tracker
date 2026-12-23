@@ -107,10 +107,18 @@ class AbstractItem(models.Model):
         raise NotImplementedError
 
     @property
-    @abstractmethod
     def attributes(self) -> list[AbstractAttribute]:
         """
         Attributes shown as badges on detail pages, without None entries
+        """
+        raise NotImplementedError
+
+    @property
+    def overview_attributes(self) -> list[AbstractAttribute | None]:
+        """
+        List of attributes to be displayed on overview page
+        Returns:
+            attributes(list[type[AbstractAttribute]]): a list of attributes
         """
         raise NotImplementedError
 
@@ -136,8 +144,11 @@ class AbstractItem(models.Model):
 
     @property
     def type_icon_url(self) -> str | None:
-        path = self.TYPE_ICONS.get(self.item_type)
-        return static(path) if path else None
+        return self.type_icon_url_for(self.item_type)
+
+    @classmethod
+    def type_icon_url_for(cls, item_type: str) -> str | None:
+        return static(cls.TYPE_ICONS[item_type])
 
     @classmethod
     def placeholder_url_for(cls, item_type: str) -> str:

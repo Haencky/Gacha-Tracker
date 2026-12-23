@@ -44,3 +44,8 @@ class PullImportError(Exception):
     @property
     def user_message(self) -> str:
         return gettext("Import failed")
+
+
+class UnknownAttributeError(Exception):
+    def __init__(self, msg):
+        super().__init__(msg)

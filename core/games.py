@@ -1,3 +1,4 @@
+from django.urls import URLPattern, path
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
@@ -105,7 +106,8 @@ class GameConfig(AppConfig):
     api_form_class: type[forms.Form] | None = None
     # shell command copying the import url, shown on the import page
     import_command: str = ""
-    item_filter_fields: list[str]
+    item_filter_fields: list[str] = []
+    import_template: str = "core/import.html"
 
     @property
     def url_name(self) -> str:
@@ -146,6 +148,9 @@ class GameConfig(AppConfig):
     @property
     def api_import_url_name(self) -> str:
         return f"{self.slug}:import-api"
+
+    def import_context(self) -> dict[str, Any]:
+        return {}
 
     def ready(self) -> None:
         super().ready()

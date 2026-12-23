@@ -1,3 +1,4 @@
+from core.context import item_overview_context, index_context
 import logging
 from collections.abc import Iterable
 from typing import Any
@@ -11,9 +12,9 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext_lazy as _
 
-from .exceptions import PullImportError
+from .exceptions import PullImportError, NoSuchGameError
 from .forms import SettingForm
-from .games import GameConfig, all_games, hidden_game_keys
+from .games import GameConfig, all_games, hidden_game_keys, get_game
 from .importer import ImportJob, ImportMessage
 from .models import GameSettings
 
@@ -124,18 +125,17 @@ def run_imports(request, game: GameConfig, jobs: Iterable[ImportJob]) -> bool:
 
 def api_import_view(
     request,
-    game: GameConfig,
-    template_name: str = "core/import.html",
-    extra_context: dict[str, Any] | None = None,
+    slug: str,
 ):
     """
     Api import for any game providing api_form_class and api_imports
 
     Args:
-        game(GameConfig): game to import
-        template_name(str): template extending core/import.html
+        request: http request
+        slug: game slug, used to find the game
         extra_context(dict): additional context, e.g. forms for further tabs
     """
+    game = get_game(slug)
     if game.api_form_class is None:
         raise Http404
 
@@ -146,5 +146,35 @@ def api_import_view(
     else:
         form = game.api_form_class()
 
-    context = {"api_form": form, "active_tab": "api", **(extra_context or {})}
-    return render(request, template_name, context)
+    context = {"api_form": form, "active_tab": "api", **game.import_context()}
+    return render(request, game.import_template, context)
+
+
+def item_overview(request, slug: str):
+    """
+    Generic item overview
+    Args:
+        request: http request
+        slug: game slug, used to find the game
+
+    Returns:
+         rendered overview
+    """
+    game = get_game(slug)
+    context = item_overview_context(game, request.GET)
+    return render(request, "core/item_overview.html", context)
+
+
+def game_index(request, slug: str):
+    """
+    Generic game index
+    Args:
+        request: http request
+        slug: game slug, used to find the game
+
+    Returns:
+        rendered overview
+    """
+    game = get_game(slug)
+    context = index_context(game)
+    return render(request, "core/game_index.html", {"types": context})

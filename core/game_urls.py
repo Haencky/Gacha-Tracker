@@ -7,4 +7,5 @@ def game_urlpatterns(slug: str) -> list[URLPattern]:
         path("", views.game_index, {"slug": slug}, name="index"),
         path("import/api/", views.api_import_view, {"slug": slug}, name="import-api"),
         path("items/", views.item_overview, {"slug": slug}, name="item-overview"),
+        path("items/detail/<str:item_id>/", views.item_detail, {"slug": slug}, name="item-detail"),
     ]

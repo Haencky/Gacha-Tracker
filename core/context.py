@@ -1,9 +1,10 @@
+from django.shortcuts import get_object_or_404
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from django.db.models import BaseManager
 
-from django.db.models import Count
+from django.db.models import Count, Sum, Avg
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,7 +15,7 @@ from django.db import models
 
 from core.exceptions import UnknownAttributeError
 from core.games import GameConfig
-from core.models import AbstractAttribute, AbstractItem
+from core.models import AbstractAttribute, AbstractItem, AbstractPityPull
 from core.services.stats import get_stats
 
 
@@ -121,7 +122,7 @@ def _item_attribute_filter(game: GameConfig, attribute: str) -> FilterGroup:
 
 def item_overview_context(
     game: GameConfig, params: QueryDict
-) -> dict[str, list[FilterGroup] |BaseManager]:
+) -> dict[str, list[FilterGroup] | BaseManager]:
     """
     Generates the context for item views
     """
@@ -130,7 +131,7 @@ def item_overview_context(
     attribute_filter: list[FilterGroup] = []
     items = game.item_model.objects.annotate(count=Count("pulls")).order_by(
         "-rarity", "-count", "name"
-    )
+    ).select_related(*game.item_model.attribute_field_names())
     for attribute in game.item_filter_fields:
         try:
             attribute_filter.append(_item_attribute_filter(game, attribute))
@@ -147,3 +148,26 @@ def item_overview_context(
             items = items.filter(**{f"{group.lookup}__in": filtering})
 
     return {"filter_groups": groups, "items": items}
+
+
+def item_detail_context(game: GameConfig, item_id: str) -> dict[str, Any]:
+    """
+    Generates the context for item details
+    Args:
+        game(GameConfig): game config
+        item_id(str): item id
+
+    Returns:
+        context(dict[str, Any]): context for the item details
+    """
+    if issubclass(game.pull_model, AbstractPityPull):
+        item = get_object_or_404(
+            game.item_model.objects.annotate(pull_count=Count("pulls")).annotate(
+                featured_pulls_total=Sum("pulls__featured_pity"),
+                featured_pull_avg=Avg("pulls__featured_pity"),
+            ).select_related(*game.item_model.attribute_field_names()),
+            item_id=item_id,
+        )
+    pulls = item.pulls.order_by("-id")
+
+    return {"item": item, "pulls": pulls, "count": len(pulls)}

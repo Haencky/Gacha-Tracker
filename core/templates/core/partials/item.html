@@ -1,6 +1,6 @@
 {% partialdef portrait %}
     <div class="indicator {% if size != 'lg' %}w-full{% endif %}">
-        {% if item.corner_attribute.icon_url and not plain %}
+        {% if item.corner_attribute.icon_url and not plain and not hide %}
             <div class="indicator-item indicator-top indicator-end">
                 <img src="{{ item.corner_attribute.icon_url }}"
                      alt="{{ item.corner_attribute.name }}"

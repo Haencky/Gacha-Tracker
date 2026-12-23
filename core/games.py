@@ -110,8 +110,16 @@ class GameConfig(AppConfig):
     import_template: str = "core/import.html"
 
     @property
+    def pull_model_name_plural(self) -> str | None:
+        return self.pull_model._meta.verbose_name_plural
+
+    @property
     def url_name(self) -> str:
         return f"{self.slug}:index"
+
+    @property
+    def item_detail_url(self) -> str:
+        return f"{self.slug}:item-detail"
 
     @property
     def pull_model(self) -> type[AbstractPull]:

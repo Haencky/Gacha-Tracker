@@ -157,6 +157,20 @@ class AbstractItem(models.Model):
         """
         return static(cls.PLACEHOLDER[item_type])
 
+    @classmethod
+    def attribute_field_names(cls) -> list[str]:
+        """
+        Returns a list of all abstract attribute names
+        Returns:
+            names(list): list of all abstract attribute names
+        """
+        fields = cls._meta.get_fields()
+        return [
+            field.name
+            for field in fields
+            if field.many_to_one and issubclass(field.related_model, AbstractAttribute)
+        ]
+
     @property
     def rarity_ring(self) -> str:
         """

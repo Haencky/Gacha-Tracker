@@ -36,7 +36,9 @@
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 mt-6"
          id="item-grid">
         {% for item in items %}
-            {% include "core/partials/item.html#item_card" with item=item %}
+            <a href="{% url game.item_detail_url item.item_id %}">
+                {% include "core/partials/item.html#item_card" with item=item %}
+            </a>
         {% empty %}
             <p class="col-span-full text-center opacity-60 py-8">{% translate "No items found for given filter" %}</p>
         {% endfor %}

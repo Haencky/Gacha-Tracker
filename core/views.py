@@ -1,4 +1,4 @@
-from core.context import item_overview_context, index_context, item_detail_context
+from core.context import item_overview_context, index_context, item_detail_context, search_item
 import logging
 from collections.abc import Iterable
 from typing import Any
@@ -169,6 +169,11 @@ def item_detail(request, item_id:str, slug: str):
     context = item_detail_context(game, item_id)
 
     return render(request, "core/item_detail.html", context)
+
+def item_search(request, slug:str):
+    game = get_game(slug)
+    items = search_item(game, request.GET)
+    return render(request, "core/partials/item.html#item_menu", {"items": items})
 
 
 def game_index(request, slug: str):

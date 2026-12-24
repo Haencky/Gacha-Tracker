@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from django.db.models import BaseManager
 
-from django.db.models import Count, Sum, Avg
+from django.db.models import Count, Sum, Avg, QuerySet, Q
 from dataclasses import dataclass
 from typing import Any
 
@@ -129,9 +129,11 @@ def item_overview_context(
     type_filter = FilterGroup("type", _("Types"), "item_type", _item_type_filter(game))
     rarity_filter = FilterGroup("rarity", _("Rarity"), "rarity", _item_rarity_filter(game))
     attribute_filter: list[FilterGroup] = []
-    items = game.item_model.objects.annotate(count=Count("pulls")).order_by(
-        "-rarity", "-count", "name"
-    ).select_related(*game.item_model.attribute_field_names())
+    items = (
+        game.item_model.objects.annotate(count=Count("pulls"))
+        .order_by("-rarity", "-count", "name")
+        .select_related(*game.item_model.attribute_field_names())
+    )
     for attribute in game.item_filter_fields:
         try:
             attribute_filter.append(_item_attribute_filter(game, attribute))
@@ -162,12 +164,21 @@ def item_detail_context(game: GameConfig, item_id: str) -> dict[str, Any]:
     """
     if issubclass(game.pull_model, AbstractPityPull):
         item = get_object_or_404(
-            game.item_model.objects.annotate(pull_count=Count("pulls")).annotate(
+            game.item_model.objects.annotate(pull_count=Count("pulls"))
+            .annotate(
                 featured_pulls_total=Sum("pulls__featured_pity"),
                 featured_pull_avg=Avg("pulls__featured_pity"),
-            ).select_related(*game.item_model.attribute_field_names()),
+            )
+            .select_related(*game.item_model.attribute_field_names()),
             item_id=item_id,
         )
     pulls = item.pulls.order_by("-id")
 
     return {"item": item, "pulls": pulls, "count": len(pulls)}
+
+
+def search_item(game: GameConfig, params: QueryDict) -> QuerySet:
+    query = params.get("q", "")
+    items = game.item_model.objects.filter(Q(name__icontains=query) | Q(eng_name__icontains=query))
+    items = items.order_by("-rarity", "name")
+    return items

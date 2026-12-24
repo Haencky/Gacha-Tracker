@@ -43,7 +43,7 @@ from .models import (
     PetVariant,
     Warp,
 )
-from .services import item_image_url
+from .constants import IMAGES
 
 warp_logger = logging.getLogger(f"{__name__}.warps")
 pet_logger = logging.getLogger(f"{__name__}.pets")
@@ -239,10 +239,8 @@ class ItemCatalog:
                     "item_id": c["id"],
                     "item_type": ItemTypes.CHARACTER,
                     "rarity": c["rarity"],
-                    "image_url": item_image_url(
-                        self.image_ids.get(c["id"], c["id"]),
-                        item_type=ItemTypes.CHARACTER,
-                        kind="icon",
+                    "image_url": IMAGES.item_url(
+                        ItemTypes.CHARACTER, "icon", item_id=self.image_id(c["id"])
                     ),
                     "unreleased": c["unreleased"],
                 }
@@ -256,8 +254,8 @@ class ItemCatalog:
                     "item_id": lc["id"],
                     "item_type": ItemTypes.LIGHT_CONE,
                     "rarity": lc["rarity"],
-                    "image_url": item_image_url(
-                        lc["id"], item_type=ItemTypes.LIGHT_CONE, kind="icon"
+                    "image_url": IMAGES.item_url(
+                        ItemTypes.LIGHT_CONE, "icon", item_id=lc["id"]
                     ),
                     "unreleased": lc["unreleased"],
                 }

@@ -22,11 +22,10 @@ from core.views import api_import_view, run_imports
 from hoyo.forms import ImportUrlForm
 
 from .choices import GachaTypes, ItemTypes
-from .constants import CELESTIAL_INVITES
 from .forms import AddItemForm, BannerEditForm, ImportFileForm
 from .importer import ItemCatalog, LegacyParser, WarpWriter, cached_catalog
 from .models import Banner, Item, Path, PetType, PetVariant, Warp
-from .services import download_missing_images
+from core.services.images import ImageDownloader
 
 logger = logging.getLogger(__name__)
 
@@ -311,7 +310,7 @@ def add_item(request):
                     messages.error(request, _("Item does not exist"))
                     return redirect("hsr:item-add")
                 Item.objects.create_from_catalog(entry, entry.eng_name)
-                download_missing_images(catalog)
+                ImageDownloader(get_game("hsr")).download()
 
                 return redirect("hsr:item-detail", item_id=item_id)
 

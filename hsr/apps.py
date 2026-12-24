@@ -8,7 +8,7 @@ from core.games import GameConfig
 from core.importer import ImportJob, ImportMessage
 from hoyo.forms import ImportUrlForm
 from hsr.choices import GachaTypes
-from hsr.constants import GACHA_TYPES
+from hsr.constants import GACHA_TYPES, IMAGES
 
 IMPORT_COMMAND = (
     "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol "
@@ -36,11 +36,18 @@ class HsrConfig(GameConfig):
     import_command = IMPORT_COMMAND
     item_filter_fields = ["path"]
     import_template = "hsr/import.html"
+    img_info = IMAGES
 
     @override
     def import_context(self):
         from hsr.forms import ImportFileForm
         return {"file_form": ImportFileForm()}
+
+    @override
+    def image_context(self, item) -> dict[str, str]:
+        from .importer import cached_catalog
+
+        return {"item_id": cached_catalog().image_id(item.item_id)}
 
     def api_imports(self, data: dict[str, Any]) -> list[ImportJob]:
         from .importer import HsrWarpParser, PetParser, PetWriter, WarpWriter, cached_catalog
@@ -84,24 +91,4 @@ class HsrConfig(GameConfig):
             )
 
         msgs += super().after_import()
-
-        download = download_missing_images(catalog=cached_catalog())
-        failed = (
-            download.dtype.fail
-            + download.path.fail
-            + download.item_portraits.fail
-            + download.item_icons.fail
-        )
-        if failed:
-            msgs.append(
-                ImportMessage(
-                    messages.WARNING,
-                    ngettext(
-                        "Failed to download %(count)d image. See logs for details.",
-                        "Failed to download %(count)d images. See logs for details.",
-                        failed,
-                    )
-                    % {"count": failed},
-                )
-            )
         return msgs

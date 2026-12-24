@@ -1,4 +1,4 @@
-from django.urls import URLPattern, path
+from django.contrib import messages
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
@@ -7,11 +7,13 @@ from django.apps import AppConfig, apps
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import TextChoices
 from django.templatetags.static import static
+from django.utils.translation import ngettext
 
 from core.exceptions import NoSuchGameError
+from core.importer import ImportMessage
 
 if TYPE_CHECKING:
-    from core.importer import ImportJob, ImportMessage
+    from core.importer import ImportJob
     from core.models import AbstractItem, AbstractPull
 
 
@@ -88,6 +90,28 @@ class GachaTypeInfo:
     featured: bool = False
 
 
+@dataclass
+class ImgInfo:
+    """
+    Information about image sources
+
+    Attributes:
+        base_url(str): base url for images
+        item_img_paths(dict[tuple[str, str], str]): dict mapping item_types and kind to url
+        attribute_img_paths(dict[str, str]): dict mapping attributes to url
+    """
+
+    base_url: str
+    item_img_paths: dict[tuple[str, str], str]
+    attribute_img_paths: dict[str, str]
+
+    def item_url(self, item_type: str, kind: str, **context) -> str:
+        return self.base_url + self.item_img_paths[(item_type, kind)].format(**context)
+
+    def attribute_url(self, field: str, name: str) -> str:
+        return self.base_url + self.attribute_img_paths[field].format(name=name)
+
+
 class GameConfig(AppConfig):
     game_key: str
     verbose_name: str
@@ -102,6 +126,7 @@ class GameConfig(AppConfig):
     currency_name: str
     # default pull icon, for pages that show pulls of several gacha types
     pull_icon: str
+    img_info: ImgInfo | None = None
     # form for the api import, cleaned_data is passed to api_imports. None: no api import
     api_form_class: type[forms.Form] | None = None
     # shell command copying the import url, shown on the import page
@@ -116,6 +141,9 @@ class GameConfig(AppConfig):
     @property
     def url_name(self) -> str:
         return f"{self.slug}:index"
+
+    def image_context(self, item: AbstractItem) -> dict[str, str]:
+        return {"item_id": item.item_id}
 
     @property
     def item_detail_url(self) -> str:
@@ -192,11 +220,27 @@ class GameConfig(AppConfig):
             messages(list[ImportMessage]): messages for the user
         """
         from core.models import AbstractPityPull
+        from core.services.images import ImageDownloader
         from core.services.pity import recalculate_pity
+
+        msgs: list[ImportMessage] = []
+        download = ImageDownloader(self).download()
+        if download.fail:
+            msgs.append(
+                ImportMessage(
+                    messages.WARNING,
+                    ngettext(
+                        "Failed to download %(count)d image. See logs for details.",
+                        "Failed to download %(count)d images. See logs for details.",
+                        download.fail,
+                    )
+                    % {"count": download.fail},
+                )
+            )
 
         if issubclass(self.pull_model, AbstractPityPull):
             recalculate_pity(self)
-        return []
+        return msgs
 
     def summary(self) -> int:
         return self.pull_model._default_manager.count()

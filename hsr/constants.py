@@ -1,4 +1,4 @@
-from core.games import GachaTypeInfo, PullItem
+from core.games import GachaTypeInfo, PullItem, ImgInfo
 
 from .choices import GachaTypes, ItemTypes
 
@@ -38,3 +38,17 @@ GACHA_TYPES: dict[str, GachaTypeInfo] = {
         80, ItemTypes.LIGHT_CONE, SPECIAL_PASS, True
     ),
 }
+
+IMAGES = ImgInfo(
+    base_url="https://raw.githubusercontent.com/fribbels/hsr-optimizer/refs/heads/main/public/assets/",
+    item_img_paths={
+        (ItemTypes.CHARACTER, "icon"): "icon/avatar/{item_id}.webp",
+        (ItemTypes.CHARACTER, "portrait"): "image/character_preview/{item_id}.webp",
+        (ItemTypes.LIGHT_CONE, "portrait"): "image/light_cone_portrait/{item_id}.webp",
+        (ItemTypes.LIGHT_CONE, "icon"): "icon/light_cone/{item_id}.webp",
+    },
+    attribute_img_paths={
+        "path": "icon/path/{name}.webp",
+        "damage_type": "icon/element/{name}.webp",
+    },
+)

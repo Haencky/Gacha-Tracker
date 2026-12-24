@@ -1,3 +1,4 @@
+from django.utils.text import slugify
 from django.contrib import messages
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
@@ -109,7 +110,7 @@ class ImgInfo:
         return self.base_url + self.item_img_paths[(item_type, kind)].format(**context)
 
     def attribute_url(self, field: str, name: str) -> str:
-        return self.base_url + self.attribute_img_paths[field].format(name=name)
+        return self.base_url + self.attribute_img_paths[field].format(name=name, slug=slugify(name))
 
 
 class GameConfig(AppConfig):
@@ -223,6 +224,9 @@ class GameConfig(AppConfig):
         from core.services.images import ImageDownloader
         from core.services.pity import recalculate_pity
 
+        if issubclass(self.pull_model, AbstractPityPull):
+            recalculate_pity(self)
+
         msgs: list[ImportMessage] = []
         download = ImageDownloader(self).download()
         if download.fail:
@@ -238,8 +242,6 @@ class GameConfig(AppConfig):
                 )
             )
 
-        if issubclass(self.pull_model, AbstractPityPull):
-            recalculate_pity(self)
         return msgs
 
     def summary(self) -> int:

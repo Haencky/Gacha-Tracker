@@ -134,11 +134,10 @@ class Item(AbstractItem):
     def overview_attributes(self):
         return [self.weapon_type]
 
-
     @override
     @property
-    def overview_attributes(self) -> list:
-        return [WeaponType]
+    def corner_attribute(self):
+        return self.element
 
 
 class Wish(AbstractPityPull):

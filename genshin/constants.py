@@ -1,4 +1,4 @@
-from core.games import GachaTypeInfo, PullItem
+from core.games import GachaTypeInfo, PullItem, ImgInfo
 
 from .choices import GachaTypes, ItemTypes
 
@@ -47,7 +47,6 @@ ELEMENT_NAMES = {
 # 400: second character event banner, running at the same time as 301
 GACHA_TYPE_ALIASES: dict[str, str] = {"400": GachaTypes.CHARACTER_EVENT}
 
-IMAGE_URL = "https://cdn.prydwen.gg/images/genshin-impact/{item_type}/{name}{img_type}.webp"
 # item type in {"weapons", "characters"}
 # name = weapon_id or character_name
 # img type (only available for characters) in {"_card", "_icon"} with leading "_"
@@ -62,3 +61,17 @@ GACHA_TYPES: dict[str, GachaTypeInfo] = {
     GachaTypes.WEAPON_EVENT: GachaTypeInfo(80, ItemTypes.WEAPON, INTERTWINED_FATE, True),
     GachaTypes.CHRONICLED: GachaTypeInfo(90, ItemTypes.CHARACTER, INTERTWINED_FATE, True),
 }
+
+IMAGES = ImgInfo(
+    base_url="https://cdn.prydwen.gg/images/genshin-impact/",
+    item_img_paths={
+        (ItemTypes.CHARACTER, "icon"): "characters/{slug}_icon.webp",
+        (ItemTypes.CHARACTER, "portrait"): "characters/{slug}_card.webp",
+        (ItemTypes.WEAPON, "icon"): "weapons/{item_id}.webp",
+        (ItemTypes.WEAPON, "portrait"): "weapons/{item_id}.webp",
+    },
+    attribute_img_paths={
+        "element": "icons/element_{slug}.webp",
+        "weapon_type": "icons/weapon_{slug}.webp",
+    }
+)

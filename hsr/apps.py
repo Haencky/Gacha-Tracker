@@ -59,8 +59,7 @@ class HsrConfig(GameConfig):
         ]
 
     def after_import(self) -> list[ImportMessage]:
-        from .importer import cached_catalog
-        from .services import assign_featured_items, download_missing_images
+        from .services import assign_featured_items
 
         msgs: list[ImportMessage] = []
         # featured items first, the pity calculation needs them to decide the 50/50

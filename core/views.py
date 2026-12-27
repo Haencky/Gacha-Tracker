@@ -1,4 +1,4 @@
-from core.context import item_overview_context, index_context, item_detail_context, search_item
+from core.context import item_overview_context, index_context, item_detail_context, search_item, banner_overview_context
 import logging
 from collections.abc import Iterable
 from typing import Any
@@ -189,3 +189,32 @@ def game_index(request, slug: str):
     game = get_game(slug)
     context = index_context(game)
     return render(request, "core/game_index.html", {"types": context})
+
+def banner_overview(request,gacha_type:str , slug: str ):
+    """
+    Generic banner overview
+    Args:
+        request: http request
+        gacha_type: gacha type banner is connected with
+        slug: game slug, used to find the game
+
+    Returns:
+    rendered overview
+    """
+    game = get_game(slug)
+    context = banner_overview_context(game, gacha_type)
+    return render(request, "core/banner_overview.html", context)
+
+def banner_detail(request,banner_id:str , slug: str):
+    """
+    Banner detail page
+    Args:
+        request: http request
+        banner_id: banner identifier
+        slug: game slug, used to find the game
+
+    Returns:
+        rendered detail page
+    """
+    game = get_game(slug)
+    context = None

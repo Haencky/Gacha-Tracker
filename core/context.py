@@ -1,17 +1,20 @@
 from django.shortcuts import get_object_or_404
 from typing import TYPE_CHECKING
 
+from core.choices import FiftyFifty
+
 if TYPE_CHECKING:
     from django.db.models import BaseManager
 
-from django.db.models import Count, Sum, Avg, QuerySet, Q
+from django.db.models import Count, Sum, Avg, QuerySet, Q, Min
 from dataclasses import dataclass
 from typing import Any
 
 from django.core.exceptions import FieldDoesNotExist
-from django.http import QueryDict
+from django.http import QueryDict, Http404
 from django.utils.translation import gettext_lazy as _
 from django.db import models
+from django.db.models import F
 
 from core.exceptions import UnknownAttributeError
 from core.games import GameConfig
@@ -182,3 +185,35 @@ def search_item(game: GameConfig, params: QueryDict) -> QuerySet:
     items = game.item_model.objects.filter(Q(name__icontains=query) | Q(eng_name__icontains=query))
     items = items.order_by("-rarity", "name")
     return items
+
+
+def banner_overview_context(game: GameConfig, gacha_type: str) -> dict[str, Any]:
+    pull_model = game.pull_model
+    available = set(pull_model.objects.order_by().values_list("gacha_type", flat=True).distinct())
+    tabs = [t for t in game.gacha_types if t in available and t in game.featured_types]
+    if gacha_type not in tabs:
+        raise Http404
+    banner_model = game.banner_model
+    if banner_model is None:
+        raise Http404
+
+    banner = (
+        banner_model.objects.select_related("featured_item")
+        .filter(gacha_type=gacha_type)
+        .annotate(
+            pull_count=Count("pulls"),
+            first_pull=Min("pulls__id"),
+            featured_pulls=Count("pulls", filter=Q(pulls__item=F("featured_item"))),
+            lost=Count("pulls", filter=Q(pulls__fifty_fifty=FiftyFifty.LOST)),
+        )
+        .order_by("-first_pull")
+    )
+
+    return {
+        "tabs": tabs,
+        "gacha_type": gacha_type,
+        "banner": banner,
+        "placeholder_url": game.item_model.placeholder_url_for(
+            game.gacha_types_info[gacha_type].item_type
+        ),
+    }

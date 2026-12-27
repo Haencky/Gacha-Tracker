@@ -37,6 +37,7 @@ class HsrConfig(GameConfig):
     item_filter_fields = ["path"]
     import_template = "hsr/import.html"
     img_info = IMAGES
+    banner_model_name="Banner"
 
     @override
     def import_context(self):

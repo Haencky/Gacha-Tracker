@@ -16,6 +16,7 @@ from core.importer import ImportMessage
 if TYPE_CHECKING:
     from core.importer import ImportJob
     from core.models import AbstractItem, AbstractPull
+    from django.db import models
 
 
 def all_games():
@@ -134,6 +135,13 @@ class GameConfig(AppConfig):
     import_command: str = ""
     item_filter_fields: list[str] = []
     import_template: str = "core/import.html"
+    banner_model_name: str | None = None
+
+    @property
+    def banner_model(self) -> type[models.Model] | None:
+        if self.banner_model_name is None:
+            return None
+        return self.get_model(self.banner_model_name)
 
     @property
     def pull_model_name_plural(self) -> str | None:
@@ -185,6 +193,14 @@ class GameConfig(AppConfig):
     @property
     def api_import_url_name(self) -> str:
         return f"{self.slug}:import-api"
+
+    @property
+    def banner_overview_url(self):
+        return f"{self.slug}:banner-overview"
+
+    @property
+    def banner_detail_url(self):
+        return f"{self.slug}:banner-detail"
 
     def import_context(self) -> dict[str, Any]:
         return {}

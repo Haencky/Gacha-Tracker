@@ -39,6 +39,31 @@ class UploadTo:
         return "/".join(path)
 
 
+class AbstractBanner[Pull: AbstractPull](models.Model):
+    """
+    Abstract base class for banners
+    """
+
+    pulls: RelatedManager[Pull]
+    name = models.CharField(max_length=100, verbose_name=_("Name"), blank=True)
+    gacha_type = models.CharField(max_length=50, verbose_name=_("Gacha Type"))
+    gacha_id = models.CharField(max_length=50, verbose_name=_("Gacha ID"), primary_key=True)
+    featured_item = models.ForeignKey(
+        "Item",
+        on_delete=models.PROTECT,
+        verbose_name=_("Featured Item"),
+        null=True,
+        blank=True,
+        related_name="featured_banners",
+    )
+
+    class Meta:
+        abstract = True
+
+    def __str__(self):
+        return f"{self.name} ({self.gacha_id})"
+
+
 class AbstractItem(models.Model):
     """
     Abstract base class for items

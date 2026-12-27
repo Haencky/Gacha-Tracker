@@ -16,7 +16,7 @@ from core.importer import ImportMessage
 if TYPE_CHECKING:
     from core.importer import ImportJob
     from core.models import AbstractItem, AbstractPull
-    from django.db import models
+    from core.models import AbstractBanner
 
 
 def all_games():
@@ -138,10 +138,10 @@ class GameConfig(AppConfig):
     banner_model_name: str | None = None
 
     @property
-    def banner_model(self) -> type[models.Model] | None:
+    def banner_model(self) -> type[AbstractBanner] | None:
         if self.banner_model_name is None:
             return None
-        return self.get_model(self.banner_model_name)
+        return cast("type[AbstractBanner]",self.get_model(self.banner_model_name))
 
     @property
     def pull_model_name_plural(self) -> str | None:

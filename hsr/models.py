@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING, override
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from core.models import AbstractAttribute, AbstractItem, AbstractPityPull
+from core.models import AbstractAttribute, AbstractItem, AbstractPityPull, AbstractBanner
 from hoyo.constants import HOYO_RARITY_RINGS
 
 from .choices import ChromaAppearance, GachaTypes, ItemTypes
@@ -143,7 +143,7 @@ class Item(AbstractItem):
         ]
 
 
-class Banner(models.Model):
+class Banner(AbstractBanner["Warp"]):
     """
     Banner representing a specific run of limited item
 
@@ -153,7 +153,6 @@ class Banner(models.Model):
         gacha_id(str): banner ID provided by HoYos API
     """
 
-    pulls: RelatedManager[Warp]
     name = models.CharField(
         max_length=50, verbose_name=_("Name"), help_text=_("Banner name"), blank=True
     )

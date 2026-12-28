@@ -1,0 +1,71 @@
+{% load i18n %}
+{% load static %}
+
+{% partialdef portrait %}
+    <div class="indicator {% if size != 'lg' %}w-full{% endif %}">
+        {% if item.corner_attribute.icon_url and not plain and not hide %}
+            <div class="indicator-item indicator-top indicator-end">
+                <img src="{{ item.corner_attribute.icon_url }}"
+                     alt="{{ item.corner_attribute.name }}"
+                     loading="lazy"
+                     class="rounded-full bg-base-100 p-1 {% if size == 'lg' %}size-10{% else %}size-7{% endif %}">
+            </div>
+        {% endif %}
+        <img src="{{ item.portrait_url }}"
+             alt="{{ item.name }}"
+             class="rounded-box {% if not plain %}ring-2 {{ item.rarity_ring }}{% endif %} {% if size == 'lg' %}w-48 md:w-64{% else %}aspect-376/512 object-cover w-full{% endif %} {% if item.pull_count == 0 %}grayscale opacity-50{% endif %}">
+    </div>
+{% endpartialdef %}
+
+{% partialdef item_card %}
+    <div class="card card-sm bg-base-100 shadow-sm">
+        {% include "core/partials/item.html#portrait" with item=item only %}
+        <div class="card-body p-3 gap-2 flex-1">
+            <h2 class="flex items-start gap-2 min-w-0">
+                <span class="text-sm font-semibold line-clamp-2">{{ item.name }}</span>
+            </h2>
+            <div class="card-actions justify-between mt-auto">
+                {% for attribute in item.overview_attributes %}
+                    {% if attribute.icon %}
+                        {% include "core/partials/components.html#badge" with icon_url=attribute.icon_url %}
+                    {% endif %}
+                {% endfor %}
+                {% if item.count %}
+                    {% include "core/partials/components.html#badge" with value=item.count icon_url=game.pull_icon_url %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endpartialdef %}
+
+{% partialdef item_menu %}
+    <ul class="menu w-full max-h-96 flex-nowrap overflow-y-auto bg-base-100 rounded-box shadow-lg">
+        {% for item in items %}
+            <li>
+                <a href="{% url game.item_detail_url item.item_id %}"
+                   class="flex items-center gap-3">
+                    <div class="avatar shrink-0">
+                        <div class="mask mask-circle size-8 {{ item.rarity_ring }}">
+                            {% if item.icon %}
+                                <img src="{{ item.icon.url }}" alt="" loading="lazy"/>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="truncate font-semibold">{{ item.name }}</div>
+                        {% if item.name != item.eng_name %}
+                            <div class="truncate text-xs opacity-60">{{ item.eng_name }}</div>
+                        {% endif %}
+                    </div>
+                    {% if item.type_icon_url %}
+                        <img src="{{ item.type_icon_url }}" alt="{{ item.item_type_display }}" class="w-auto h-7" loading="lazy"/>
+                    {% endif %}
+                </a>
+            </li>
+        {% empty %}
+            <li>
+                <p class="p-4 text-sm opacity-60 bg-base-100 rounded-box shadow-lg">{% translate "No items found" %}</p>
+            </li>
+        {% endfor %}
+    </ul>
+{% endpartialdef %}

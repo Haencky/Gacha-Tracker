@@ -1,7 +1,7 @@
 {% load i18n %}
 <div id="modal-content" class="modal-box">
     <h3 class="text-lg font-bold">{% translate "Edit banner" %}</h3>
-    <form hx-post="{% url 'hsr:banner-edit' banner.pk %}"
+    <form hx-post="{% url game.banner_edit_url banner.pk %}"
           hx-target="#modal-content"
           hx-swap="outerHTML"
           hx-disinherit="hx-target hx-swap"
@@ -18,15 +18,19 @@
             <legend class="fieldset-legend">{{ form.featured_item.label }}</legend>
             <div class="flex gap-2">
                 {{ form.featured_item }}
-                <a href="{% url 'hsr:item-add' %}"
-                   class="btn btn-square btn-outline"
-                   title="{% translate 'Add item' %}"
-                   aria-label="{% translate 'Add item' %}">+</a>
+                {% if game.item_add_url %}
+                    <a href="{% url game.item_add_url %}"
+                       class="btn btn-square btn-outline"
+                       title="{% translate 'Add item' %}"
+                       aria-label="{% translate 'Add item' %}">+</a>
+                {% endif %}
             </div>
             {% for error in form.featured_item.errors %}
                 <p class="label text-error">{{ error }}</p>
             {% empty %}
-                <p class="label">{% translate "Missing an item? Add it first." %}</p>
+                {% if game.item_add_url %}
+                    <p class="label">{% translate "Missing an item? Add it first." %}</p>
+                {% endif %}
             {% endfor %}
         </fieldset>
         <div class="modal-action">

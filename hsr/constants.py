@@ -1,3 +1,5 @@
+from core.games import GachaTypeInfo, PullItem, ImgInfo
+
 from .choices import GachaTypes, ItemTypes
 
 CELESTIAL_INVITES = [
@@ -23,27 +25,30 @@ CELESTIAL_INVITES = [
     "23013",  # Time Waits for No One
 ]
 
-HARD_PITYS = {
-    GachaTypes.STELLAR: 90,
-    GachaTypes.DEPARTURE: 80,
-    GachaTypes.CHARACTER_EVENT: 90,
-    GachaTypes.LIGHT_CONE_EVENT: 80,
-    GachaTypes.CHARACTER_COLLABORATION: 90,
-    GachaTypes.LIGHT_CONE_COLLABORATION: 80,
+SPECIAL_PASS = PullItem("Star Rail Special Pass", "hsr/102.png")
+STANDARD_PASS = PullItem("Star Rail Pass", "hsr/Item_Star_Rail_Pass.webp")
+
+GACHA_TYPES: dict[str, GachaTypeInfo] = {
+    GachaTypes.STELLAR: GachaTypeInfo(90, ItemTypes.CHARACTER, STANDARD_PASS, False),
+    GachaTypes.DEPARTURE: GachaTypeInfo(80, ItemTypes.CHARACTER, STANDARD_PASS, False),
+    GachaTypes.CHARACTER_EVENT: GachaTypeInfo(90, ItemTypes.CHARACTER, SPECIAL_PASS, True),
+    GachaTypes.LIGHT_CONE_EVENT: GachaTypeInfo(80, ItemTypes.LIGHT_CONE, SPECIAL_PASS, True),
+    GachaTypes.CHARACTER_COLLABORATION: GachaTypeInfo(90, ItemTypes.CHARACTER, SPECIAL_PASS, True),
+    GachaTypes.LIGHT_CONE_COLLABORATION: GachaTypeInfo(
+        80, ItemTypes.LIGHT_CONE, SPECIAL_PASS, True
+    ),
 }
 
-FEATURED_TYPES = [
-    GachaTypes.CHARACTER_EVENT,
-    GachaTypes.CHARACTER_COLLABORATION,
-    GachaTypes.LIGHT_CONE_EVENT,
-    GachaTypes.LIGHT_CONE_COLLABORATION,
-]
-
-ITEM_TYPES = {
-    GachaTypes.STELLAR: ItemTypes.CHARACTER,
-    GachaTypes.DEPARTURE: ItemTypes.CHARACTER,
-    GachaTypes.CHARACTER_EVENT: ItemTypes.CHARACTER,
-    GachaTypes.CHARACTER_COLLABORATION: ItemTypes.CHARACTER,
-    GachaTypes.LIGHT_CONE_EVENT: ItemTypes.LIGHT_CONE,
-    GachaTypes.LIGHT_CONE_COLLABORATION: ItemTypes.LIGHT_CONE,
-}
+IMAGES = ImgInfo(
+    base_url="https://raw.githubusercontent.com/fribbels/hsr-optimizer/refs/heads/main/public/assets/",
+    item_img_paths={
+        (ItemTypes.CHARACTER, "icon"): "icon/avatar/{item_id}.webp",
+        (ItemTypes.CHARACTER, "portrait"): "image/character_preview/{item_id}.webp",
+        (ItemTypes.LIGHT_CONE, "portrait"): "image/light_cone_portrait/{item_id}.webp",
+        (ItemTypes.LIGHT_CONE, "icon"): "icon/light_cone/{item_id}.webp",
+    },
+    attribute_img_paths={
+        "path": "icon/path/{name}.webp",
+        "damage_type": "icon/element/{name}.webp",
+    },
+)

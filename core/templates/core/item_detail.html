@@ -1,0 +1,89 @@
+{% extends game.base_template %}
+{% load static %}
+{% load i18n %}
+{% block title %}
+    {{ item.name }}
+{% endblock %}
+{% block content %}
+    <div class="grid gap-6 md:grid-cols-[auto_1fr]">
+        <div class="self-start md:sticky md:top-4">
+            {% include "core/partials/item.html#portrait" with item=item size="lg" hide=True only %}
+        </div>
+        <div class="flex flex-col gap-6">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <h1 class="text-3xl font-bold"> {{ item.name }}</h1>
+                    {% if item.name != item.eng_name %}
+                        <h2 class="text-lg opacity-60">{{ item.eng_name }}</h2>
+                    {% endif %}
+                </div>
+                {% if item.guide %}
+                    <a href="{{ item.guide }}"
+                       class="btn btn-sm btn-outline"
+                       target="_blank"
+                       rel="noopener"
+                    >Guide ↗</a>
+                {% endif %}
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <!-- badges -->
+                {% include "core/partials/components.html#badge" with icon_url=item.rarity_icon_url only %}
+                {% include "core/partials/components.html#badge" with icon_url=item.type_icon_url value=item.get_item_type_display only %}
+                {% for attribute in item.attributes %}
+                    {% include "core/partials/components.html#badge" with icon_url=attribute.icon_url value=attribute.name only %}
+                {% endfor %}
+            </div>
+            <div>
+                {% if count != 0 %}
+                    <!--pull info-->
+                    <div class="stats stats-vertical sm:stats-horizontal">
+                        <div class="stat bg-base-200 shadow">
+                            <div class="stat-title">{% translate "Pulled" %}</div>
+                            <div class="stat-value">{{ count }}</div>
+                            {% if pulls.last.time %}
+                                <div class="stat-desc">{% translate "First:" %} {{ pulls.last.time|date:"d.m.Y" }}</div>
+                            {% endif %}
+                        </div>
+                        {% if item.featured_pulls_total %}
+                            <div class="stat bg-base-200 shadow">
+                                <div class="stat-title">{% translate "Used pulls" %}</div>
+                                <div class="stat-value">{{ item.featured_pulls_total }}</div>
+                                {% if item.featured_pull_avg %}
+                                    <div class="stat-desc">{% translate "avg." %} {{ item.featured_pull_avg|floatformat:2 }}</div>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <div>{% translate "Item not yet obtained" %} </div>
+                {% endif %}
+            </div>
+            {% if pulls %}
+                <h2 class="text-xl font-semibold">{{ game.pull_model_name_plural }}</h2>
+                {% regroup pulls by time|date:"d.m.Y" as days %}
+                <table class="table table-zebra">
+                    <thead>
+                    <tr>
+                        <th>Datum</th>
+                        <th>Zeit</th>
+                    </tr>
+                    </thead>
+                    {% for day in days %}
+                        <tbody>
+                        {% for pull in day.list %}
+                            <tr>
+                                {% if forloop.first %}
+                                    <th scope="rowgroup" rowspan="{{ day.list|length }}" class="align-top">
+                                        {{ day.grouper }}
+                                    </th>
+                                {% endif %}
+                                <td>{{ pull.time|date:"H:i" }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    {% endfor %}
+                </table>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

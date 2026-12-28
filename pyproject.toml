@@ -1,6 +1,6 @@
 [project]
 name = "gacha-tracker"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.14"
 dependencies = [
     "django==6.1.1",
@@ -32,9 +32,13 @@ addopts = "-ra"
 profile = "django"
 indent = 4
 
+[tool.uv]
+no-binary-package = ["djLint"]
+
 [dependency-groups]
 dev = [
-    "djlint==1.46.1",
+    "django-types>=0.24.0",
+    "djlint==1.35.3",
     "pytest==9.1.1",
     "pytest-django==4.14.0",
     "ruff==0.16.8",

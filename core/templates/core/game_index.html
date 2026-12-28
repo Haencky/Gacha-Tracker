@@ -1,11 +1,13 @@
-{% extends "hsr/base.html" %}
+{% extends game.base_template %}
 {% load i18n %}
 {% load static %}
-{% block title %}Honkai: Star Rail · {{ block.super }}{% endblock title %}
+{% block title %}
+    {{ game.verbose_name }} · {{ block.super }}
+{% endblock title %}
 {% block content %}
     <div>
         <div class="mb-6 flex items-center justify-between gap-4">
-            <h1 class="text-2xl font-bold">Honkai: Star Rail</h1>
+            <h1 class="text-2xl font-bold">{{ game.verbose_name }}</h1>
         </div>
     </div>
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -13,19 +15,15 @@
             {% if t.count %}
                 <div class="card card-side bg-base-100 shadow-sm">
                     <figure class="w-32 shrink-0 bg-base-300">
-                        {% if t.last_win.portrait %}
-                            <img src="{{ t.last_win.portrait.url }}"
-                                 alt="{{ t.last_win.name }}"
-                                 class="h-full w-full object-cover"
-                                 loading="lazy">
-                        {% else %}
-                            {% include "hsr/partials/unknown_item.html" with item_type=t.item_type %}
-                        {% endif %}
+                        <img src="{{ t.image_url }}"
+                             alt="{{ t.last_win.name }}"
+                             class="h-full w-full object-cover {% if not t.last_win %}grayscale opacity-50{% endif %}"
+                             loading="lazy">
                     </figure>
                     <div class="card-body gap-3 p-4">
                         <div class="flex items-start justify-between gap-2">
                             <h2 class="card-title text-base">{{ t.label }}</h2>
-                            {% include "hsr/partials/badge_pulls.html" with pulls=t.count %}
+                            {% include "core/partials/components.html#badge" with value=t.count icon_url=t.pull_item.icon_url %}
                         </div>
                         <div>
                             <div class="flex items-baseline justify-between">
@@ -65,10 +63,8 @@
                         </div>
                         <div class="card-actions mt-auto items-center justify-between text-sm">
                             <span class="font-mono text-success inline-flex items-center gap-1">
-                                <img src='{% static "hsr/jade.png" %}'
-                                     alt='{% translate "Jade" %}'
-                                     class="size-[1.5em]" />
-                            {{ t.jade|floatformat:"0g" }}</span>
+                                <img src={{ game.currency_icon_url }} alt={{ game.currency_name }} class="size-[1.5em]" />
+                            {{ t.currency|floatformat:"0g" }}</span>
                             <span class="opacity-60">{{ t.euro|floatformat:"2g" }} €</span>
                         </div>
                     </div>

@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "core",
     "hsr",
+    "genshin",
 ]
 REQUIRE_LOGIN = env.get_value("REQUIRE_LOGIN", bool, default=True)
 MIDDLEWARE = [
@@ -200,5 +201,6 @@ LOGGING = {
     "loggers": {
         "hsr": {"level": LOG_LEVEL},
         "core": {"level": LOG_LEVEL},
+        "genshin": {"level": LOG_LEVEL},
     },
 }

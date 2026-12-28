@@ -1,0 +1,64 @@
+{% extends game.base_template %}
+{% load static %}
+{% load i18n %}
+{% block content %}
+    {% if game.item_add_url %}
+        <div class="mb-6 flex items-center justify-between gap-4">
+            <a href='{% url game.item_add_url %}' class="btn btn-sm btn-outline">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="2.5"
+                     stroke-linecap="round"
+                     class="size-4"
+                     aria-hidden="true">
+                    <path d="M12 5v14M5 12h14"/>
+                </svg>
+                {% translate "Add Item" %}
+            </a>
+        </div>
+    {% endif %}
+    <div class="group  relative rounded-box bg-base-100 p-4 shadow-sm">
+        <a href='{{ request.path }}'
+           class="btn btn-ghost btn-xs absolute top-3 right-3 hidden group-has-checked:inline-flex">{% translate "Reset" %}</a>
+        <form class="flex flex-col gap-4"
+              hx-get="{{ request.path }}"
+              hx-trigger="change"
+              hx-select="#item-grid"
+              hx-target="#item-grid"
+              hx-swap="outerHTML"
+              hx-push-url="true">
+            {% for group in filter_groups %}
+                <fieldset class="flex items-baseline gap-4">
+                    <legend class="float-left w-20 shrink-0 text-sm opacity-60">{{ group.label }}</legend>
+                    <div class="flex flex-wrap gap-2">
+                        {% for option in group.options %}
+                            <label>
+                                <input
+                                        type="checkbox"
+                                        name="{{ group.name }}"
+                                        value="{{ option.value }}"
+                                        class="peer sr-only"
+                                        {% if option.selected %} checked {% endif %}
+                                />
+                                {% include "core/partials/components.html#badge" with value=option.label icon_url=option.icon_url variant="badge-ghost" extra_class="cursor-pointer peer-checked:bg-primary peer-checked:border-primary peer-checked:text-primary-content peer-focus-visible:ring-2" only %}
+                            </label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+            {% endfor %}
+        </form>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 mt-6"
+         id="item-grid">
+        {% for item in items %}
+            <a href="{% url game.item_detail_url item.item_id %}">
+                {% include "core/partials/item.html#item_card" with item=item %}
+            </a>
+        {% empty %}
+            <p class="col-span-full text-center opacity-60 py-8">{% translate "No items found for given filter" %}</p>
+        {% endfor %}
+
+    </div>
+{% endblock %}

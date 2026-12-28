@@ -1,9 +1,18 @@
+from abc import abstractmethod
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from django.db.models.manager import RelatedManager
 from pathlib import Path
 
 from django.db import models
+from django.templatetags.static import static
 from django.utils.deconstruct import deconstructible
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
+
+from .choices import FiftyFifty
 
 
 # Create your models here.
@@ -31,6 +40,37 @@ class UploadTo:
         return "/".join(path)
 
 
+class AbstractBanner[Pull: AbstractPull](models.Model):
+    """
+    Abstract base class for banners
+    """
+
+    pulls: RelatedManager[Pull]
+    name = models.CharField(max_length=100, verbose_name=_("Name"), blank=True)
+    gacha_type = models.CharField(max_length=50, verbose_name=_("Gacha Type"))
+    gacha_id = models.CharField(max_length=50, verbose_name=_("Gacha ID"), primary_key=True)
+    featured_item = models.ForeignKey(
+        "Item",
+        on_delete=models.PROTECT,
+        verbose_name=_("Featured Item"),
+        null=True,
+        blank=True,
+        related_name="featured_banners",
+    )
+
+    class Meta:
+        abstract = True
+
+    def __str__(self):
+        return f"{self.name} ({self.gacha_id})"
+
+
+@dataclass(frozen=True)
+class RarityInfo:
+    label:str
+    ring:str
+    text: str
+
 class AbstractItem(models.Model):
     """
     Abstract base class for items
@@ -44,6 +84,12 @@ class AbstractItem(models.Model):
         icon(str|None): reference to icon image
         guide(str): url to prydwen (or other guide) link
     """
+
+    PLACEHOLDER: dict[str, str]
+    TYPE_ICONS: dict[str, str]
+    RARITIES: dict[int, RarityInfo]  # rarity colors
+
+    pulls: RelatedManager[AbstractPull]
 
     item_id = models.CharField(
         max_length=50, verbose_name=_("Item ID"), help_text=_("Unique ID"), primary_key=True
@@ -69,12 +115,129 @@ class AbstractItem(models.Model):
     )
     guide = models.URLField(blank=True, verbose_name=_("Guide"), help_text=_("Link to build guide"))
 
+    item_type = models.CharField(max_length=50, verbose_name=_("Item Type"))
+
     class Meta:
         abstract = True
 
     def __str__(self):
         return f"{self.name} ({self.item_id})"
 
+    @property
+    @abstractmethod
+    def corner_attribute(self) -> AbstractAttribute | None:
+        """
+        Attribute to be shown in the portrait corner (e.g. element), None if there is none
+        """
+        raise NotImplementedError
+
+    @property
+    def is_standard(self) -> bool:
+        """
+        Returns true if the item is part of the standard pool (loses a 50/50)
+        """
+        raise NotImplementedError
+
+    @property
+    def attributes(self) -> list[AbstractAttribute]:
+        """
+        Attributes shown as badges on detail pages, without None entries
+        """
+        raise NotImplementedError
+
+    @property
+    def overview_attributes(self) -> list[AbstractAttribute | None]:
+        """
+        List of attributes to be displayed on overview page
+        Returns:
+            attributes(list[type[AbstractAttribute]]): a list of attributes
+        """
+        raise NotImplementedError
+
+    @property
+    def portrait_url(self) -> str:
+        if self.portrait:
+            return self.portrait.url
+        return self.placeholder_url_for(self.item_type)
+
+    @classmethod
+    def rarity_icon_url_for(cls, rarity: int) -> str:
+        """
+        Static rarity icon for any rarity, usable without any instance
+        """
+        return static(f"{cls._meta.app_label}/Rarity{rarity}.png")
+
+    @property
+    def rarity_icon_url(self) -> str:
+        """
+        Static rarity icon by convention <app_label>/Rarity<rarity>.png
+        """
+        return self.rarity_icon_url_for(self.rarity)
+
+    @property
+    def type_icon_url(self) -> str | None:
+        return self.type_icon_url_for(self.item_type)
+
+    @classmethod
+    def type_icon_url_for(cls, item_type: str) -> str | None:
+        return static(cls.TYPE_ICONS[item_type])
+
+    @classmethod
+    def placeholder_url_for(cls, item_type: str) -> str:
+        """
+        Returns the placeholder image for missing items, based on item type
+        """
+        return static(cls.PLACEHOLDER[item_type])
+
+    @classmethod
+    def attribute_field_names(cls) -> list[str]:
+        """
+        Returns a list of all abstract attribute names
+        Returns:
+            names(list): list of all abstract attribute names
+        """
+        fields = cls._meta.get_fields()
+        return [
+            field.name
+            for field in fields
+            if field.many_to_one and issubclass(field.related_model, AbstractAttribute)
+        ]
+
+    @property
+    def rarity_ring(self) -> str:
+        """
+        Returns the rarity ring class based on rarity
+        """
+        return self.rarity_ring_for(self.rarity)
+
+    @property
+    def rarity_label(self) -> str:
+        return self.rarity_label_for(self.rarity)
+
+    @property
+    def rarity_text(self) -> str:
+        return self.rarity_text_for(self.rarity)
+
+    @classmethod
+    def rarity_ring_for(cls, rarity: int) -> str:
+        rar = cls.RARITIES.get(rarity)
+        if rar is not None:
+            return rar.ring
+        return "ring-base-300"
+
+    @classmethod
+    def rarity_label_for(cls, rarity: int) -> str:
+        rar = cls.RARITIES.get(rarity)
+        if rar is not None:
+            return rar.label
+        return ""
+
+    @classmethod
+    def rarity_text_for(cls, rarity: int) -> str:
+        rar = cls.RARITIES.get(rarity)
+        if rar is not None:
+            return rar.text
+        return "text-base-300"
 
 class AbstractPull(models.Model):
     """
@@ -104,7 +267,7 @@ class AbstractPull(models.Model):
         "Item",
         help_text=_("Item obtained in pull"),
         verbose_name=_("Item"),
-        related_name="%(class)ss",
+        related_name="pulls",
         on_delete=models.PROTECT,
     )
 
@@ -119,7 +282,7 @@ class AbstractPull(models.Model):
         """
         Returns true if the pull contains the highest available rarity
         """
-        raise NotImplementedError
+        return self.item.rarity == max(self.item.RARITIES)
 
     @property
     def is_lost(self):
@@ -127,6 +290,50 @@ class AbstractPull(models.Model):
         Returns true if contains a standard item
         """
         raise NotImplementedError
+
+
+class AbstractPityPull(AbstractPull):
+    """
+    Abstract pull using a pity and fifty fifty system
+    """
+
+    pity = models.IntegerField(
+        verbose_name=_("Pity"), help_text=_("pull pity (1-xx)"), null=True, blank=True
+    )
+
+    fifty_fifty = models.CharField(
+        blank=True,
+        choices=FiftyFifty,
+        default=FiftyFifty.NONE,
+        max_length=10,
+        verbose_name=_("Fifty Fifty"),
+        help_text=_("Info about fifty fifty won or loss"),
+    )
+
+    featured_pity = models.IntegerField(
+        verbose_name=_("Featured pity"),
+        help_text=_("Pity required for featured item"),
+        null=True,
+        blank=True,
+    )
+
+    # relations required by loses_fifty_fifty, loaded with select_related while recalculating pity
+    pity_related: tuple[str, ...] = ("item",)
+
+    class Meta(AbstractPull.Meta):
+        abstract = True
+
+    @property
+    def is_lost(self):
+        return self.fifty_fifty == FiftyFifty.LOST
+
+    @property
+    def loses_fifty_fifty(self) -> bool:
+        """
+        Decides if this highest rank pull lost the 50/50, used to calculate fifty_fifty.
+        Override if the game knows the featured item (e.g. by banner)
+        """
+        return self.item.is_standard
 
 
 class AbstractAttribute(models.Model):
@@ -157,6 +364,10 @@ class AbstractAttribute(models.Model):
 
     def __str__(self):
         return f"{self.name}"
+
+    @property
+    def icon_url(self) -> str | None:
+        return self.icon.url if self.icon else None
 
 
 class GameSettings(models.Model):

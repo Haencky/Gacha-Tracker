@@ -1,9 +1,12 @@
+from typing import override
+
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from core.models import AbstractAttribute, AbstractItem, AbstractPull
+from core.models import AbstractAttribute, AbstractItem, AbstractPityPull, AbstractBanner
+from hoyo.constants import HOYO_RARITIES
 
-from .choices import ChromaAppearance, FiftyFifty, GachaTypes, ItemTypes
+from .choices import ChromaAppearance, GachaTypes, ItemTypes
 from .constants import CELESTIAL_INVITES
 
 # Create your models here.
@@ -68,6 +71,14 @@ class Item(AbstractItem):
         item_type(str): either 'LIGHT CONE' or 'CHARACTER'
     """
 
+    PLACEHOLDER = {ItemTypes.CHARACTER: "hsr/1001.png", ItemTypes.LIGHT_CONE: "hsr/21002.png"}
+
+    TYPE_ICONS = {
+        ItemTypes.CHARACTER: "hsr/AvatarIcon.png",
+        ItemTypes.LIGHT_CONE: "hsr/Icon_Light_Cone.webp",
+    }
+    RARITIES = HOYO_RARITIES
+
     objects = ItemManager()
     path = models.ForeignKey(
         Path,
@@ -99,6 +110,22 @@ class Item(AbstractItem):
     def is_standard(self) -> bool:
         return self.item_id in CELESTIAL_INVITES
 
+    @property
+    def corner_attribute(self) -> DamageType | None:
+        return self.damage_type if self.damage_type else None
+
+    @property
+    def attributes(self) -> list[AbstractAttribute]:
+        attr: list[AbstractAttribute] = [self.path]
+        if self.damage_type:
+            attr.append(self.damage_type)
+        return attr
+
+    @override
+    @property
+    def overview_attributes(self) -> list[AbstractAttribute |None]:
+        return [self.path]
+
     class Meta(AbstractItem.Meta):
         verbose_name = _("Item")
         verbose_name_plural = _("Items")
@@ -113,7 +140,7 @@ class Item(AbstractItem):
         ]
 
 
-class Banner(models.Model):
+class Banner(AbstractBanner["Warp"]):
     """
     Banner representing a specific run of limited item
 
@@ -145,7 +172,7 @@ class Banner(models.Model):
         max_length=30,
         verbose_name=_("Gacha Type"),
         help_text=_("Banner type the banner belongs to"),
-        choices=GachaTypes,
+        choices=GachaTypes.choices,
     )
 
     class Meta:
@@ -158,7 +185,7 @@ class Banner(models.Model):
         )
 
 
-class Warp(AbstractPull):
+class Warp(AbstractPityPull):
     """
     Pull for HSR
     Inherits attributes from Abstract Pull
@@ -169,44 +196,24 @@ class Warp(AbstractPull):
         models.PROTECT,
         verbose_name=_("Banner"),
         help_text=_("Banner pull was made"),
-        related_name="warps",
+        related_name="pulls",
     )
     gacha_type = models.CharField(
         max_length=50,
         verbose_name=_("Gacha Type"),
         help_text=_("Identifier of the gacha pool (e.g. 1 for Stellar Warp)"),
-        choices=GachaTypes,
+        choices=GachaTypes.choices,
     )
 
-    pity = models.IntegerField(
-        verbose_name=_("Pity"), help_text=_("pull pity (1-xx)"), null=True, blank=True
-    )
-
-    fifty_fifty = models.CharField(
-        blank=True,
-        choices=FiftyFifty,
-        default=FiftyFifty.NONE,
-        max_length=10,
-        verbose_name=_("Fifty Fifty"),
-        help_text=_("Info about fifty fifty won or loss"),
-    )
-
-    featured_pity = models.IntegerField(
-        verbose_name=_("Featured pity"),
-        help_text=_("Pity required for featured item"),
-        null=True,
-        blank=True,
-    )
+    pity_related = ("item", "banner")
 
     @property
-    def is_lost(self):
-        return self.fifty_fifty == FiftyFifty.LOST
+    def loses_fifty_fifty(self) -> bool:
+        if self.banner.featured_item_id is not None:
+            return self.item_id != self.banner.featured_item_id
+        return self.item.is_standard
 
-    @property
-    def is_highest_rank(self):
-        return self.item.rarity == 5
-
-    class Meta(AbstractPull.Meta):
+    class Meta(AbstractPityPull.Meta):
         verbose_name = _("Warp")
         verbose_name_plural = _("Warps")
         ordering = ["id"]

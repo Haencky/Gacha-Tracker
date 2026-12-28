@@ -1,4 +1,15 @@
-from core.context import item_overview_context, index_context, item_detail_context, search_item, banner_overview_context, banner_detail_context
+from core.services.pity import recalculate_pity
+from django import forms
+from django.db.models import QuerySet
+
+from core.context import (
+    item_overview_context,
+    index_context,
+    item_detail_context,
+    search_item,
+    banner_overview_context,
+    banner_detail_context,
+)
 import logging
 from collections.abc import Iterable
 from typing import Any
@@ -7,8 +18,9 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required  # ty: ignore[missing-module-member]
+from django.views.generic import UpdateView
 from django.contrib.auth.forms import UserCreationForm
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext_lazy as _
 
@@ -16,7 +28,7 @@ from .exceptions import PullImportError, NoSuchGameError
 from .forms import SettingForm
 from .games import GameConfig, all_games, hidden_game_keys, get_game
 from .importer import ImportJob, ImportMessage
-from .models import GameSettings
+from .models import GameSettings, AbstractBanner, AbstractPityPull
 
 logger = logging.getLogger(__name__)
 
@@ -164,13 +176,15 @@ def item_overview(request, slug: str):
     context = item_overview_context(game, request.GET)
     return render(request, "core/item_overview.html", context)
 
-def item_detail(request, item_id:str, slug: str):
+
+def item_detail(request, item_id: str, slug: str):
     game = get_game(slug)
     context = item_detail_context(game, item_id)
 
     return render(request, "core/item_detail.html", context)
 
-def item_search(request, slug:str):
+
+def item_search(request, slug: str):
     game = get_game(slug)
     items = search_item(game, request.GET)
     return render(request, "core/partials/item.html#item_menu", {"items": items})
@@ -190,7 +204,8 @@ def game_index(request, slug: str):
     context = index_context(game)
     return render(request, "core/game_index.html", {"types": context})
 
-def banner_overview(request,gacha_type:str , slug: str ):
+
+def banner_overview(request, gacha_type: str, slug: str):
     """
     Generic banner overview
     Args:
@@ -205,7 +220,8 @@ def banner_overview(request,gacha_type:str , slug: str ):
     context = banner_overview_context(game, gacha_type)
     return render(request, "core/banner_overview.html", context)
 
-def banner_detail(request,banner_id:str , slug: str):
+
+def banner_detail(request, banner_id: str, slug: str):
     """
     Banner detail page
     Args:
@@ -220,3 +236,40 @@ def banner_detail(request,banner_id:str , slug: str):
     context = banner_detail_context(game, banner_id)
 
     return render(request, "core/banner_detail.html", context)
+
+
+class BannerEdit(UpdateView):
+    object: AbstractBanner
+    template_name = "core/partials/banner_edit.html"
+    context_object_name = "banner"
+
+    @property
+    def game(self) -> GameConfig:
+        return get_game(self.kwargs["slug"])
+
+    def get_queryset(self) -> QuerySet:
+        banner_model = self.game.banner_model
+        if banner_model is None:
+            raise Http404
+        return banner_model.objects.all()
+
+    def get_form_class(self):
+        return forms.modelform_factory(
+            type(self.object),
+            fields=["name", "featured_item"],
+            labels={"featured_item": _("Featured item")},
+            widgets={
+                "name": forms.TextInput(attrs={"class": "input w-full"}),
+                "featured_item": forms.Select(attrs={"class": "select w-full appearance-none"}),
+            },
+        )
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        form.fields["featured_item"].queryset = (self.game.featured_candidates(self.object.gacha_type))  # ty: ignore[missing-attribute]
+        return form
+
+    def form_valid(self, form):
+        form.save()
+        if issubclass(self.game.pull_model, AbstractPityPull):
+            recalculate_pity(self.game)
+        return HttpResponse(headers={"HX-Refresh": "true"})

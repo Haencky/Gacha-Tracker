@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, cast
 from django import forms
 from django.apps import AppConfig, apps
 from django.core.exceptions import ImproperlyConfigured
-from django.db.models import TextChoices
+from django.db.models import TextChoices, QuerySet
 from django.templatetags.static import static
 from django.utils.translation import ngettext
 
@@ -136,12 +136,13 @@ class GameConfig(AppConfig):
     item_filter_fields: list[str] = []
     import_template: str = "core/import.html"
     banner_model_name: str | None = None
+    item_add_url: str | None = None
 
     @property
     def banner_model(self) -> type[AbstractBanner] | None:
         if self.banner_model_name is None:
             return None
-        return cast("type[AbstractBanner]",self.get_model(self.banner_model_name))
+        return cast("type[AbstractBanner]", self.get_model(self.banner_model_name))
 
     @property
     def pull_model_name_plural(self) -> str | None:
@@ -201,6 +202,15 @@ class GameConfig(AppConfig):
     @property
     def banner_detail_url(self):
         return f"{self.slug}:banner-detail"
+
+    @property
+    def banner_edit_url(self) -> str:
+        return f"{self.slug}:banner-edit"
+
+    def featured_candidates(self, gacha_type: str) -> QuerySet:
+        return self.item_model.objects.filter(
+            rarity=max(self.item_model.RARITIES), item_type=self.item_types[gacha_type]
+        ).order_by("name")
 
     def import_context(self) -> dict[str, Any]:
         return {}

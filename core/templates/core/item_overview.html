@@ -2,6 +2,23 @@
 {% load static %}
 {% load i18n %}
 {% block content %}
+    {% if game.item_add_url %}
+        <div class="mb-6 flex items-center justify-between gap-4">
+            <a href='{% url game.item_add_url %}' class="btn btn-sm btn-outline">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="2.5"
+                     stroke-linecap="round"
+                     class="size-4"
+                     aria-hidden="true">
+                    <path d="M12 5v14M5 12h14"/>
+                </svg>
+                {% translate "Add Item" %}
+            </a>
+        </div>
+    {% endif %}
     <div class="group  relative rounded-box bg-base-100 p-4 shadow-sm">
         <a href='{{ request.path }}'
            class="btn btn-ghost btn-xs absolute top-3 right-3 hidden group-has-checked:inline-flex">{% translate "Reset" %}</a>

@@ -3,12 +3,13 @@ from typing import Any, override
 from django.contrib import messages
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
+from django.db.models import QuerySet
 
 from core.games import GameConfig
 from core.importer import ImportJob, ImportMessage
 from hoyo.forms import ImportUrlForm
 from hsr.choices import GachaTypes
-from hsr.constants import GACHA_TYPES, IMAGES
+from hsr.constants import GACHA_TYPES, IMAGES, CELESTIAL_INVITES
 
 IMPORT_COMMAND = (
     "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol "
@@ -38,6 +39,7 @@ class HsrConfig(GameConfig):
     import_template = "hsr/import.html"
     img_info = IMAGES
     banner_model_name="Banner"
+    item_add_url = "hsr:item-add"
 
     @override
     def import_context(self):
@@ -49,6 +51,10 @@ class HsrConfig(GameConfig):
         from .importer import cached_catalog
 
         return {"item_id": cached_catalog().image_id(item.item_id)}
+
+    @override
+    def featured_candidates(self, gacha_type) -> QuerySet:
+        return super().featured_candidates(gacha_type).exclude(item_id__in=CELESTIAL_INVITES)
 
     def api_imports(self, data: dict[str, Any]) -> list[ImportJob]:
         from .importer import HsrWarpParser, PetParser, PetWriter, WarpWriter, cached_catalog

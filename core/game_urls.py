@@ -5,7 +5,7 @@ from django.urls import path, URLPattern
 
 def game_urlpatterns(slug: str) -> list[URLPattern]:
     kwargs = {"slug": slug}
-    patterns =  [
+    patterns = [
         path("", views.game_index, kwargs, name="index"),
         path("import/api/", views.api_import_view, kwargs, name="import-api"),
         path("items/", views.item_overview, kwargs, name="item-overview"),
@@ -15,7 +15,10 @@ def game_urlpatterns(slug: str) -> list[URLPattern]:
     if get_game(slug).banner_model_name is not None:
         patterns += [
             path("banner/<str:gacha_type>/", views.banner_overview, kwargs, name="banner-overview"),
-            path("banner/detail/<str:banner_id>/", views.banner_detail, kwargs, name="banner-detail"),
+            path(
+                "banner/detail/<str:banner_id>/", views.banner_detail, kwargs, name="banner-detail"
+            ),
+            path("banner/edit/<str:pk>/", views.BannerEdit.as_view(), kwargs, name="banner-edit"),
         ]
 
     return patterns

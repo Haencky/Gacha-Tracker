@@ -12,7 +12,6 @@ from core.context import (
 )
 import logging
 from collections.abc import Iterable
-from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
@@ -24,7 +23,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext_lazy as _
 
-from .exceptions import PullImportError, NoSuchGameError
+from .exceptions import PullImportError
 from .forms import SettingForm
 from .games import GameConfig, all_games, hidden_game_keys, get_game
 from .importer import ImportJob, ImportMessage

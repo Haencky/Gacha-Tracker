@@ -18,7 +18,7 @@ from django.db.models import F
 
 from core.exceptions import UnknownAttributeError
 from core.games import GameConfig
-from core.models import AbstractAttribute, AbstractItem, AbstractPityPull
+from core.models import AbstractAttribute, AbstractPityPull
 from core.services.stats import get_stats
 
 

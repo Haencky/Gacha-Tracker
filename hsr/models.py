@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, override
+from typing import override
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -8,9 +8,6 @@ from hoyo.constants import HOYO_RARITIES
 
 from .choices import ChromaAppearance, GachaTypes, ItemTypes
 from .constants import CELESTIAL_INVITES
-
-if TYPE_CHECKING:
-    from django.db.models.manager import RelatedManager
 
 # Create your models here.
 

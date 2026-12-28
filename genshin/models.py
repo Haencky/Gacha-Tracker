@@ -4,7 +4,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core.models import AbstractAttribute, AbstractItem, AbstractPityPull
-from hoyo.constants import HOYO_RARITY_RINGS
+from hoyo.constants import HOYO_RARITIES
 
 from .choices import GachaTypes, ItemTypes
 from .constants import STANDARD_ITEMS
@@ -76,7 +76,7 @@ class Item(AbstractItem):
         ItemTypes.CHARACTER: "genshin/Icon_Character.webp",
         ItemTypes.WEAPON: "genshin/Icon_Inventory_Weapons.webp",
     }
-    RARITY_RINGS = HOYO_RARITY_RINGS
+    RARITIES = HOYO_RARITIES
 
     objects = ItemManager()
     element = models.ForeignKey(
@@ -154,7 +154,3 @@ class Wish(AbstractPityPull):
         verbose_name_plural = _("Wishes")
         ordering = ["id"]
         indexes = [models.Index(fields=("gacha_type", "id"))]
-
-    @property
-    def is_highest_rank(self):
-        return self.item.rarity == 5

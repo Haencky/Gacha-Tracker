@@ -1,4 +1,5 @@
 from abc import abstractmethod
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -64,6 +65,12 @@ class AbstractBanner[Pull: AbstractPull](models.Model):
         return f"{self.name} ({self.gacha_id})"
 
 
+@dataclass(frozen=True)
+class RarityInfo:
+    label:str
+    ring:str
+    text: str
+
 class AbstractItem(models.Model):
     """
     Abstract base class for items
@@ -80,7 +87,7 @@ class AbstractItem(models.Model):
 
     PLACEHOLDER: dict[str, str]
     TYPE_ICONS: dict[str, str]
-    RARITY_RINGS: dict[int, str]  # rarity colors
+    RARITIES: dict[int, RarityInfo]  # rarity colors
 
     pulls: RelatedManager[AbstractPull]
 
@@ -201,8 +208,36 @@ class AbstractItem(models.Model):
         """
         Returns the rarity ring class based on rarity
         """
-        return self.RARITY_RINGS.get(self.rarity, "ring-base-300")
+        return self.rarity_ring_for(self.rarity)
 
+    @property
+    def rarity_label(self) -> str:
+        return self.rarity_label_for(self.rarity)
+
+    @property
+    def rarity_text(self) -> str:
+        return self.rarity_text_for(self.rarity)
+
+    @classmethod
+    def rarity_ring_for(cls, rarity: int) -> str:
+        rar = cls.RARITIES.get(rarity)
+        if rar is not None:
+            return rar.ring
+        return "ring-base-300"
+
+    @classmethod
+    def rarity_label_for(cls, rarity: int) -> str:
+        rar = cls.RARITIES.get(rarity)
+        if rar is not None:
+            return rar.label
+        return ""
+
+    @classmethod
+    def rarity_text_for(cls, rarity: int) -> str:
+        rar = cls.RARITIES.get(rarity)
+        if rar is not None:
+            return rar.text
+        return "text-base-300"
 
 class AbstractPull(models.Model):
     """
@@ -247,7 +282,7 @@ class AbstractPull(models.Model):
         """
         Returns true if the pull contains the highest available rarity
         """
-        raise NotImplementedError
+        return self.item.rarity == max(self.item.RARITIES)
 
     @property
     def is_lost(self):

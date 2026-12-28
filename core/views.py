@@ -1,4 +1,4 @@
-from core.context import item_overview_context, index_context, item_detail_context, search_item, banner_overview_context
+from core.context import item_overview_context, index_context, item_detail_context, search_item, banner_overview_context, banner_detail_context
 import logging
 from collections.abc import Iterable
 from typing import Any
@@ -217,4 +217,6 @@ def banner_detail(request,banner_id:str , slug: str):
         rendered detail page
     """
     game = get_game(slug)
-    context = None
+    context = banner_detail_context(game, banner_id)
+
+    return render(request, "core/banner_detail.html", context)

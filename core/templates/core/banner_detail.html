@@ -1,0 +1,180 @@
+{% extends game.base_template %}
+{% load i18n %}
+{% block title %}
+    {% if banner.name %}
+        {{ banner.name }}
+    {% elif banner.featured_item %}
+        {{ banner.featured_item.name }}
+    {% else %}
+        {{ banner.gacha_id }}
+    {% endif %}
+{% endblock %}
+{% block content %}
+    <div class="grid gap-6 md:grid-cols-[auto_1fr]">
+        <!-- portrait -->
+        <div class="self-start md:sticky md:top-4">
+            {% if banner.featured_item %}
+                {% include "core/partials/item.html#portrait" with item=banner.featured_item size="lg" plain=True only %}
+            {% else %}
+                <img src="{{ placeholder_url }}"
+                     alt=""
+                     class="aspect-376/512 w-48 md:w-64 object-cover rounded-box grayscale opacity-50"
+                     loading="lazy">
+            {% endif %}
+        </div>
+        <div class="flex flex-col gap-6 min-w-0">
+            <!-- header -->
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-3xl font-bold">
+                        {% if banner.name %}
+                            {{ banner.name }}
+                        {% elif banner.featured_item %}
+                            {{ banner.featured_item.name }}
+                        {% else %}
+                            {{ banner.gacha_id }}
+                        {% endif %}
+                    </h1>
+                    {# only for games with an edit view #}
+                    {% if game.banner_edit_url %}
+                        <button class="btn"
+                                type="button"
+                                hx-get="{% url game.banner_edit_url banner.pk %}"
+                                hx-target="#modal-content"
+                                hx-swap="outerHTML"
+                                hx-on::after-request="document.getElementById('modal').showModal()">
+                            {% translate "Edit" %}
+                        </button>
+                    {% endif %}
+                </div>
+                <p class="text-lg opacity-60">
+                    <span class="badge badge-outline">{{ banner.get_gacha_type_display }}</span>
+                    {% if banner.first_time %}
+                        <span class="badge badge-outline">{{ banner.first_time|date:"d.m.Y" }} – {{ banner.last_time|date:"d.m.Y" }}</span>
+                    {% endif %}
+                </p>
+            </div>
+            <!-- 50/50 result -->
+            {% if has_50_50 %}
+                <div class="flex flex-wrap gap-2">
+                    {% if banner.featured_pulls and banner.lost %}
+                        <span class="badge badge-warning badge-lg">{% translate "Lost 50/50, then obtained" %}</span>
+                    {% elif banner.featured_pulls %}
+                        <span class="badge badge-success badge-lg">{% translate "Featured obtained" %}</span>
+                    {% elif banner.lost %}
+                        <span class="badge badge-error badge-lg">{% translate "Lost 50/50" %}</span>
+                    {% else %}
+                        <span class="badge badge-ghost badge-lg">
+                            {% blocktranslate with label=distribution.0.info.label trimmed %}
+                                No {{ label }} yet
+                            {% endblocktranslate %}
+                        </span>
+                    {% endif %}
+                </div>
+            {% endif %}
+            <!-- stats -->
+            <div class="flex flex-col gap-3">
+                <div class="stats stats-vertical sm:stats-horizontal bg-base-200 shadow">
+                    <div class="stat">
+                        <div class="stat-title">{% translate "Pulls" %}</div>
+                        <div class="stat-value">{{ banner.pull_count }}</div>
+                    </div>
+                    {% for s in distribution %}
+                        <div class="stat">
+                            <div class="stat-title">{{ s.info.label }}</div>
+                            <div class="stat-value {{ s.info.text }}">{{ s.count }}</div>
+                            {# distribution is sorted, the first entry is the highest rarity #}
+                            {% if forloop.first and top_pities %}
+                                <div class="stat-desc">{% translate "Pity" %} {{ top_pities|join:", " }}</div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+                <!-- rarity distribution -->
+                {% if banner.pull_count %}
+                    {# svg attributes instead of inline styles, stringformat keeps a dot as decimal separator #}
+                    <svg class="block h-2 w-full overflow-hidden rounded-full bg-base-300"
+                         viewBox="0 0 100 1"
+                         preserveAspectRatio="none"
+                         role="img"
+                         aria-label="{% for s in distribution %}{{ s.info.label }}: {{ s.count }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+                        {% for s in distribution %}
+                            {% if s.count %}
+                                {# fill-current uses the text color of the rarity #}
+                                <rect x="{{ s.x|stringformat:'.2f' }}"
+                                      width="{{ s.width|stringformat:'.2f' }}"
+                                      height="1"
+                                      class="fill-current {{ s.info.text }}">
+                                    <title>{{ s.info.label }}: {{ s.count }}</title>
+                                </rect>
+                            {% endif %}
+                        {% endfor %}
+                    </svg>
+                {% endif %}
+            </div>
+            <!-- items -->
+            {% if items %}
+                <div class="flex flex-col gap-3">
+                    <h2 class="text-xl font-semibold">{% translate "Items" %}</h2>
+                    <div class="flex flex-wrap gap-2">
+                        {% for item in items %}
+                            <a href="{% url game.item_detail_url item.item_id %}"
+                               class="flex items-center gap-2 rounded-box bg-base-200 p-2 pr-3 transition-colors hover:bg-base-300">
+                                <div class="size-8 shrink-0 overflow-hidden rounded-full ring-2 {{ item.rarity_ring }}">
+                                    {% if item.icon %}
+                                        <img src="{{ item.icon.url }}" alt="" class="size-full object-cover" loading="lazy">
+                                    {% elif item.portrait %}
+                                        <img src="{{ item.portrait.url }}" alt="" class="size-full object-cover" loading="lazy">
+                                    {% endif %}
+                                </div>
+                                <span class="text-sm font-semibold">{{ item.name }}</span>
+                                <span class="text-sm opacity-60">×{{ item.obtained }}</span>
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+            <!-- pulls -->
+            {% if pulls %}
+                <div class="flex flex-col gap-3">
+                    <h2 class="text-xl font-semibold">{{ game.pull_model_name_plural }}</h2>
+                    <div class="overflow-x-auto">
+                        <table class="table table-zebra table-sm">
+                            <thead>
+                                <tr>
+                                    <th>{% translate "Time" %}</th>
+                                    <th>{% translate "Item" %}</th>
+                                    <th class="text-right">{% translate "Pity" %}</th>
+                                    {% if has_50_50 %}<th class="text-right">50/50</th>{% endif %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for pull in pulls %}
+                                    <tr>
+                                        <td class="whitespace-nowrap">{{ pull.time|date:"d.m.Y H:i"|default:"–" }}</td>
+                                        <td>
+                                            <a href="{% url game.item_detail_url pull.item.item_id %}"
+                                               class="link link-hover {{ pull.item.rarity_text }} {% if pull.is_highest_rank %}font-semibold{% endif %}">{{ pull.item.name }}</a>
+                                        </td>
+                                        <td class="text-right">{{ pull.pity|default:"–" }}</td>
+                                        {% if has_50_50 %}
+                                            <td class="text-right">
+                                                {% if pull.fifty_fifty == "Won" %}
+                                                    <span class="badge badge-success badge-sm">{{ pull.get_fifty_fifty_display }}</span>
+                                                {% elif pull.fifty_fifty == "Lost" %}
+                                                    <span class="badge badge-error badge-sm">{{ pull.get_fifty_fifty_display }}</span>
+                                                {% elif pull.fifty_fifty == "Guaranteed" %}
+                                                    <span class="badge badge-info badge-sm">{{ pull.get_fifty_fifty_display }}</span>
+                                                {% endif %}
+                                            </td>
+                                        {% endif %}
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

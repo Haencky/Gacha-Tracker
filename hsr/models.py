@@ -4,7 +4,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core.models import AbstractAttribute, AbstractItem, AbstractPityPull, AbstractBanner
-from hoyo.constants import HOYO_RARITY_RINGS
+from hoyo.constants import HOYO_RARITIES
 
 from .choices import ChromaAppearance, GachaTypes, ItemTypes
 from .constants import CELESTIAL_INVITES
@@ -80,7 +80,7 @@ class Item(AbstractItem):
         ItemTypes.CHARACTER: "hsr/AvatarIcon.png",
         ItemTypes.LIGHT_CONE: "hsr/Icon_Light_Cone.webp",
     }
-    RARITY_RINGS = HOYO_RARITY_RINGS
+    RARITIES = HOYO_RARITIES
 
     objects = ItemManager()
     path = models.ForeignKey(
@@ -209,10 +209,6 @@ class Warp(AbstractPityPull):
     )
 
     pity_related = ("item", "banner")
-
-    @property
-    def is_highest_rank(self):
-        return self.item.rarity == 5
 
     @property
     def loses_fifty_fifty(self) -> bool:

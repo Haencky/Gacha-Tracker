@@ -6,7 +6,7 @@ from core.choices import FiftyFifty
 if TYPE_CHECKING:
     from django.db.models import BaseManager
 
-from django.db.models import Count, Sum, Avg, QuerySet, Q, Min
+from django.db.models import Count, Sum, Avg, QuerySet, Q, Min, Max
 from dataclasses import dataclass
 from typing import Any
 
@@ -96,8 +96,11 @@ def _item_rarity_filter(game: GameConfig) -> list[FilterOption]:
         options(list[FilterOption]): a list of rarity filter options
     """
     item_model = game.item_model
-    rarities = list(item_model.RARITY_RINGS.keys())
-    return [FilterOption(str(r), "", item_model.rarity_icon_url_for(r)) for r in rarities]
+    rarities = list(item_model.RARITIES.keys())
+    return [
+        FilterOption(str(r), "", item_model.rarity_icon_url_for(r))
+        for r in rarities
+    ]
 
 
 def _item_attribute_filter(game: GameConfig, attribute: str) -> FilterGroup:
@@ -216,4 +219,58 @@ def banner_overview_context(game: GameConfig, gacha_type: str) -> dict[str, Any]
         "placeholder_url": game.item_model.placeholder_url_for(
             game.gacha_types_info[gacha_type].item_type
         ),
+    }
+
+
+def banner_detail_context(game: GameConfig, banner_id: str) -> dict[str, Any]:
+    """
+    Detail info about the banner
+    Args:
+        game: game config
+        banner_id: banner identifier
+
+    Returns:
+        context(dict[str, Any]): context for the banner
+    """
+    banner_model = game.banner_model
+    if banner_model is None:
+        raise Http404
+    banner = get_object_or_404(
+        banner_model.objects.select_related("featured_item").annotate(
+            pull_count=Count("pulls"),
+            featured_pulls=Count("pulls", filter=Q(pulls__item=F("featured_item"))),
+            lost=Count("pulls", filter=Q(pulls__fifty_fifty=FiftyFifty.LOST)),
+            first_time=Min("pulls__time"),
+            last_time=Max("pulls__time"),
+        ),
+        gacha_id=banner_id,
+    )
+    rarities = game.item_model.RARITIES
+    info = game.gacha_types_info[banner.gacha_type]
+    pulls = list(banner.pulls.select_related("item").order_by("-id"))
+
+    counts = dict(banner.pulls.order_by().values_list("item__rarity").annotate(n=Count("pk")))
+    total = sum(counts.values()) or 1
+    distribution = []
+    x = 0
+    for rarity, rarity_info in sorted(rarities.items(), reverse=True):
+        count = counts.get(rarity, 0)
+        width = count / total * 100
+        distribution.append({"info": rarity_info, "count": count, "x": x, "width": width})
+        x += width
+
+    items = (
+        game.item_model.objects.filter(pulls__banner=banner, rarity__gt=min(rarities))
+        .annotate(obtained=Count("pulls"))
+        .order_by("-rarity", "-obtained", "name")
+    )
+
+    return {
+        "banner": banner,
+        "distribution": distribution,
+        "placeholder_url": game.item_model.placeholder_url_for(info.item_type),
+        "has_50_50": info.featured,
+        "top_pities": [p.pity for p in reversed(pulls) if p.is_highest_rank],
+        "items": items,
+        "pulls": pulls,
     }

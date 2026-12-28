@@ -15,7 +15,7 @@ def game_urlpatterns(slug: str) -> list[URLPattern]:
     if get_game(slug).banner_model_name is not None:
         patterns += [
             path("banner/<str:gacha_type>/", views.banner_overview, kwargs, name="banner-overview"),
-            #path("banenr/detail/<str:banner_id>", views.banner)
+            path("banner/detail/<str:banner_id>/", views.banner_detail, kwargs, name="banner-detail"),
         ]
 
     return patterns

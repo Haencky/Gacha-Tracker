@@ -185,6 +185,8 @@ def item_detail_context(game: GameConfig, item_id: str) -> dict[str, Any]:
 
 def search_item(game: GameConfig, params: QueryDict) -> QuerySet:
     query = params.get("q", "")
+    if not query:
+        return game.item_model.objects.none() # empty list if nothing was searched
     items = game.item_model.objects.filter(Q(name__icontains=query) | Q(eng_name__icontains=query))
     items = items.order_by("-rarity", "name")
     return items
@@ -194,7 +196,7 @@ def banner_overview_context(game: GameConfig, gacha_type: str) -> dict[str, Any]
     pull_model = game.pull_model
     available = set(pull_model.objects.order_by().values_list("gacha_type", flat=True).distinct())
     tabs = [t for t in game.gacha_types if t in available and t in game.featured_types]
-    if gacha_type not in tabs:
+    if gacha_type not in game.featured_types:
         raise Http404
     banner_model = game.banner_model
     if banner_model is None:
